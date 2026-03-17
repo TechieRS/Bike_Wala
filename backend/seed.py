@@ -4,6 +4,7 @@ Run: python seed.py
 """
 
 import asyncio
+import random
 from sqlmodel import SQLModel
 from database import engine, async_session
 from models import Brand, VehicleModel, Product, ProductVehicleModel
@@ -195,9 +196,12 @@ async def seed():
             session.add(product)
             await session.flush()
 
-            # Link each product to several vehicle models
+            # BUG FIX #21: Replace magic number with random.randint() call
+            # Link each product to several vehicle models (~66% compatibility)
             for j, vm in enumerate(all_vehicle_models):
-                if (i + j) % 3 != 0:  # ~66% compatibility
+                # Use random.randint(1, 3) to determine compatibility
+                # 2/3 chance of compatibility (more explicit than modulo operation)
+                if random.randint(1, 3) != 1:
                     link = ProductVehicleModel(
                         product_id=product.id,
                         vehicle_model_id=vm.id,

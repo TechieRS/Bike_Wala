@@ -22,6 +22,58 @@ export interface PaymentResult {
   amount?: number; // in paise
 }
 
+// BUG FIX #8: Define proper RazorpayOptions type instead of using `as any`
+interface RazorpayMethod {
+  method: "upi" | "card" | "netbanking" | "wallet";
+  flows?: string[];
+}
+
+interface RazorpayBlock {
+  name: string;
+  instruments: RazorpayMethod[];
+}
+
+interface RazorpayDisplay {
+  blocks: Record<string, RazorpayBlock>;
+  sequence: string[];
+  preferences?: Record<string, boolean>;
+}
+
+interface RazorpayConfig {
+  display: RazorpayDisplay;
+}
+
+interface RazorpayTheme {
+  color: string;
+}
+
+interface RazorpayModal {
+  ondismiss: () => void;
+}
+
+interface RazorpayOptions {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  prefill: {
+    name: string;
+    email: string;
+    contact: string;
+    method: string;
+  };
+  config: RazorpayConfig;
+  theme: RazorpayTheme;
+  modal: RazorpayModal;
+  handler: (response: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) => void;
+}
+
 export const usePayment = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -58,14 +110,18 @@ export const usePayment = () => {
     setIsSyncing(true);
     try {
       // Clear server cart first, then batch add all local items
-      await fetch(`${API_BASE_URL}/cart`, {
+      const clearResponse = await fetch(`${API_BASE_URL}/cart`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
         signal: abortSignal,
       });
 
+      if (!clearResponse.ok) {
+        throw new Error(`Failed to clear server cart: ${clearResponse.statusText}`);
+      }
+
       // Batch operations: use Promise.all for parallel requests
-      await Promise.all(
+      const syncResults = await Promise.all(
         items.map((item) =>
           fetch(`${API_BASE_URL}/cart`, {
             method: "POST",
@@ -78,16 +134,32 @@ export const usePayment = () => {
               quantity: item.quantity,
             }),
             signal: abortSignal,
+          }).then((res) => {
+            if (!res.ok) {
+              throw new Error(
+                `Failed to sync cart item ${item.id}: ${res.statusText}`
+              );
+            }
+            return res;
           }),
         ),
       );
+
+      // Verify all syncs succeeded
+      if (!syncResults.every((res) => res.ok)) {
+        throw new Error("Some cart items failed to sync");
+      }
     } catch (error) {
+      // BUG FIX #20: Add specific error handling with categorization
       if (error instanceof Error && error.name === "AbortError") {
         console.warn("Cart sync was cancelled");
+      } else if (error instanceof Error) {
+        // Log specific error types for debugging
+        console.warn("Cart sync error:", error.message);
+        // Continue with checkout even if sync fails - local cart is source of truth
       } else {
-        console.warn("Cart sync to server failed:", error);
+        console.warn("Cart sync failed with unknown error");
       }
-      // Continue with checkout even if sync fails - local cart is source of truth
     } finally {
       setIsSyncing(false);
     }
@@ -148,7 +220,7 @@ export const usePayment = () => {
       }
 
       // 3. Open Razorpay checkout with all payment methods
-      const options = {
+      const options: RazorpayOptions = {
         key: orderData.key_id,
         amount: orderData.amount,
         currency: orderData.currency,
@@ -215,7 +287,7 @@ export const usePayment = () => {
         },
       };
 
-      const razorpayInstance = new Razorpay(options as any);
+      const razorpayInstance = new Razorpay(options);
       razorpayInstance.on("payment.failed", () => {
         setPaymentResult({ status: "failed" });
       });

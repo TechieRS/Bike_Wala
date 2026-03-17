@@ -12,6 +12,37 @@ import { useCartStore } from "../store/cartStore";
 import AuthModal from "./AuthModal";
 import PaymentResultModal from "./PaymentResultModal";
 
+// BUG FIX #15: Extract validation logic to helper functions
+const hasCompleteShipping = (shipping: {
+  shipping_address?: string;
+  pincode?: string;
+  city?: string;
+  state?: string;
+}): boolean => {
+  return Boolean(
+    shipping?.shipping_address?.trim() &&
+    shipping?.pincode?.trim() &&
+    shipping?.city?.trim() &&
+    shipping?.state?.trim()
+  );
+};
+
+const isFormValid = (form: {
+  address: string;
+  pincode: string;
+  city: string;
+  state: string;
+}): boolean => {
+  const pincodeRegex = /^\d{6}$/;
+  return Boolean(
+    form.address.trim() &&
+    form.pincode.trim() &&
+    pincodeRegex.test(form.pincode.trim()) &&
+    form.city.trim() &&
+    form.state.trim()
+  );
+};
+
 const CheckoutDialog: React.FC = () => {
   const { user, token, updateShipping } = useUserStore();
   const { handlePayment, isProcessing, paymentResult, clearPaymentResult } =
@@ -33,18 +64,8 @@ const CheckoutDialog: React.FC = () => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const hasShipping =
-    user?.shipping_address?.trim() &&
-    user?.pincode?.trim() &&
-    user?.city?.trim() &&
-    user?.state?.trim();
-
-  const isFormValid =
-    form.address.trim() &&
-    form.pincode.trim() &&
-    /^\d{6}$/.test(form.pincode.trim()) &&
-    form.city.trim() &&
-    form.state.trim();
+  const hasShipping = hasCompleteShipping(user || {});
+  const isFormValidated = isFormValid(form);
 
   const onPayClick = () => {
     if (!user || !token) {
@@ -60,7 +81,7 @@ const CheckoutDialog: React.FC = () => {
   };
 
   const onSubmit = async () => {
-    if (!isFormValid) return;
+    if (!isFormValidated) return;
     updateShipping(form);
     try {
       await handlePayment();
@@ -187,7 +208,7 @@ const CheckoutDialog: React.FC = () => {
                 <Button
                   colorPalette="orange"
                   flex={1}
-                  disabled={!isFormValid}
+                  disabled={!isFormValidated}
                   onClick={onSubmit}
                   loading={isProcessing}
                   loadingText="Processing..."

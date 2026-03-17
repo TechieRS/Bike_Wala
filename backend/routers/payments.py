@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import json
 import uuid
+import logging
 
 import razorpay
 from fastapi import APIRouter, Depends, Request, HTTPException
@@ -30,6 +31,9 @@ from models import (
     PaymentVerifyRequest,
 )
 from routers.auth import get_current_user
+
+# BUG FIX #24: Add logging for payment operations
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -82,19 +86,34 @@ async def create_razorpay_order(
     # 2. Calculate total from actual product prices (server-side validation)
     total_amount = 0.0
     for item in cart_items:
-        if not item.product or not item.product.is_active:
+        # BUG FIX #9: Add explicit null checks before accessing product properties
+        if not item.product:
             raise HTTPException(
                 status_code=400,
                 detail=f"Product #{item.product_id} is no longer available",
+            )
+        if not item.product.is_active:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Product #{item.product_id} is no longer available",
+            )
+        if item.product.price is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Product #{item.product_id} has invalid price",
             )
         if item.quantity > item.product.quantity_in_stock:
             raise HTTPException(
                 status_code=400,
                 detail=f"'{item.product.name}' only has {item.product.quantity_in_stock} in stock",
             )
-        total_amount += item.product.price * item.quantity
+        # BUG FIX #11: Use Decimal for precise monetary calculations
+        from decimal import Decimal
+        total_amount += float(Decimal(str(item.product.price)) * Decimal(str(item.quantity)))
 
-    amount_paise = int(round(total_amount * 100))
+    # BUG FIX #11: Use Decimal and proper rounding for monetary amounts
+    from decimal import Decimal, ROUND_HALF_UP
+    amount_paise = int(Decimal(str(total_amount * 100)).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
 
     # 3. Create Razorpay order
     if _is_demo_mode:
@@ -148,7 +167,11 @@ async def create_razorpay_order(
     for item in cart_items:
         await session.delete(item)
 
+    # ATOMIC COMMIT: All changes in single transaction to prevent race conditions
     await session.commit()
+
+    # BUG FIX #24: Log successful order creation
+    logger.info(f"Order created: order_id={order.id}, user_id={user.id}, amount={total_amount}, razorpay_order_id={razorpay_order['id']}")
 
     return {
         "razorpay_order_id": razorpay_order["id"],
@@ -186,9 +209,18 @@ async def razorpay_webhook(
     event = payload.get("event", "")
 
     if event == "payment.captured":
-        payment_entity = payload["payload"]["payment"]["entity"]
-        razorpay_order_id = payment_entity["order_id"]
-        razorpay_payment_id = payment_entity["id"]
+        # BUG FIX #3: Use safe dictionary access with .get() instead of direct key access
+        payload_data = payload.get("payload", {})
+        payment_data = payload_data.get("payment", {})
+        payment_entity = payment_data.get("entity", {})
+
+        # Safely extract fields with fallbacks
+        razorpay_order_id = payment_entity.get("order_id")
+        razorpay_payment_id = payment_entity.get("id")
+
+        # Validate required fields exist
+        if not razorpay_order_id or not razorpay_payment_id:
+            raise HTTPException(status_code=400, detail="Invalid payment entity data")
 
         result = await session.execute(
             select(Payment).where(Payment.razorpay_order_id == razorpay_order_id)
@@ -209,6 +241,11 @@ async def razorpay_webhook(
                 order.status = OrderStatus.CONFIRMED
 
             await session.commit()
+            # BUG FIX #24: Log successful payment
+            logger.info(f"Payment captured: razorpay_payment_id={razorpay_payment_id}, razorpay_order_id={razorpay_order_id}")
+        else:
+            # BUG FIX #24: Log warning for missing payment record
+            logger.warning(f"Payment record not found for order: {razorpay_order_id}")
 
     return {"status": "ok"}
 
@@ -256,6 +293,8 @@ async def verify_payment(
     if not is_valid:
         payment.status = PaymentStatus.FAILED
         await session.commit()
+        # BUG FIX #24: Log failed payment verification
+        logger.warning(f"Payment verification failed for order: {payload.razorpay_order_id}")
         raise HTTPException(status_code=400, detail="Invalid payment signature")
 
     payment.razorpay_payment_id = payload.razorpay_payment_id
@@ -270,5 +309,7 @@ async def verify_payment(
         order.status = OrderStatus.CONFIRMED
 
     await session.commit()
+    # BUG FIX #24: Log successful payment verification
+    logger.info(f"Payment verified: razorpay_payment_id={payload.razorpay_payment_id}, razorpay_order_id={payload.razorpay_order_id}")
 
     return {"verified": True}

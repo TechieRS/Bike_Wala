@@ -3,7 +3,7 @@ SQLModel Database Schema for E-commerce Platform
 Integrates Pydantic validation with SQLAlchemy ORM
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, List
 from enum import Enum
 import uuid
@@ -47,8 +47,9 @@ class User(SQLModel, table=True):
     last_name: str = Field(max_length=100)
     password_hash: str = Field(max_length=255)
 
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    # BUG FIX #10: Replace deprecated datetime.utcnow() with datetime.now(timezone.utc)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     # Relationships
     orders: List["Order"] = Relationship(back_populates="user", cascade_delete=True)
@@ -139,8 +140,9 @@ class Product(SQLModel, table=True):
     sku: str = Field(unique=True, index=True, max_length=50)
 
     is_active: bool = Field(default=True, index=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    # BUG FIX #10: Replace deprecated datetime.utcnow() with datetime.now(timezone.utc)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     # Relationships
     vehicle_models: List["VehicleModel"] = Relationship(
@@ -173,8 +175,9 @@ class Order(SQLModel, table=True):
     city: str = Field(max_length=100)
     state: str = Field(max_length=100)
 
-    created_at: datetime = Field(default_factory=datetime.utcnow, index=True)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    # BUG FIX #10: Replace deprecated datetime.utcnow() with datetime.now(timezone.utc)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), index=True)
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     # Relationships
     user: User = Relationship(back_populates="orders")
@@ -217,8 +220,9 @@ class Payment(SQLModel, table=True):
 
     notes: Optional[str] = Field(default=None, max_length=500)  # Additional payment notes
 
-    created_at: datetime = Field(default_factory=datetime.utcnow, index=True)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    # BUG FIX #10: Replace deprecated datetime.utcnow() with datetime.now(timezone.utc)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), index=True)
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     # Relationships
     order: Order = Relationship(back_populates="payment")

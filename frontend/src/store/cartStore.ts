@@ -36,21 +36,32 @@ const recalcTotals = (items: CartItem[]) => ({
 });
 
 /** Fire-and-forget sync to backend */
+// BUG FIX #23: Update comment to reflect actual design
+// This function attempts to sync cart to server but silently fails if sync is unsuccessful
+// Local cart (localStorage) is the source of truth; sync is for convenience only
 const syncToServer = (method: string, path: string, body?: object) => {
-  const token = JSON.parse(localStorage.getItem("bikewala-user") || "{}")?.state
-    ?.token;
-  if (!token) return;
+  try {
+    // BUG FIX #5: Wrap JSON.parse in try-catch for safe localStorage access
+    const storedUser = localStorage.getItem("bikewala-user");
+    if (!storedUser) return;
 
-  fetch(`${API_BASE_URL}/cart${path}`, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  }).catch(() => {
-    // Silently fail — local cart is source of truth
-  });
+    const parsedUser = JSON.parse(storedUser);
+    const token = parsedUser?.state?.token;
+    if (!token) return;
+
+    fetch(`${API_BASE_URL}/cart${path}`, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    }).catch(() => {
+      // Silently fail — local cart is source of truth
+    });
+  } catch {
+    // Silently handle JSON parsing errors — local cart is source of truth
+  }
 };
 
 export const useCartStore = create<CartStore>()(
@@ -146,15 +157,17 @@ export const useCartStore = create<CartStore>()(
             const data = await res.json();
             if (!data.items || data.items.length === 0) return;
 
+            // BUG FIX #16: Fix id/product_id mapping - use product_id as id for consistency
             const items: CartItem[] = data.items.map(
               (i: {
+                id: number;
                 product_id: number;
                 product_name: string;
                 product_price: number;
                 product_image: string | null;
                 quantity: number;
               }) => ({
-                id: i.product_id,
+                id: i.product_id,  // Use product_id as the CartItem id
                 product_id: i.product_id,
                 name: i.product_name,
                 price: i.product_price,

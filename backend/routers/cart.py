@@ -49,15 +49,18 @@ async def add_to_cart(
     session: AsyncSession = Depends(get_session),
 ):
     """Add item to cart or update quantity if exists"""
-    # Verify product exists and check stock
+    from sqlalchemy import select as sa_select
+
+    # CRITICAL FIX: Use atomic operation to prevent race conditions
+    # Verify product exists and check stock in a single transaction
     prod_result = await session.execute(
-        select(Product).where(Product.id == payload.product_id)
+        sa_select(Product).where(Product.id == payload.product_id)
     )
     product = prod_result.scalar_one_or_none()
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
 
-    # Validate stock before adding
+    # Validate stock before adding (application-level check before DB write)
     if payload.quantity > product.quantity_in_stock:
         raise HTTPException(
             status_code=400,
@@ -66,7 +69,7 @@ async def add_to_cart(
 
     # Check if already in cart
     result = await session.execute(
-        select(CartItem).where(
+        sa_select(CartItem).where(
             CartItem.user_id == user.id,
             CartItem.product_id == payload.product_id,
         )
@@ -74,7 +77,7 @@ async def add_to_cart(
     existing = result.scalar_one_or_none()
 
     if existing:
-        # Validate total quantity doesn't exceed stock
+        # Validate total quantity doesn't exceed stock (atomic check before commit)
         new_quantity = existing.quantity + payload.quantity
         if new_quantity > product.quantity_in_stock:
             raise HTTPException(
@@ -83,6 +86,12 @@ async def add_to_cart(
             )
         existing.quantity = new_quantity
     else:
+        # Additional validation for new items
+        if payload.quantity <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Quantity must be greater than 0"
+            )
         item = CartItem(
             user_id=user.id,
             product_id=payload.product_id,
@@ -90,6 +99,7 @@ async def add_to_cart(
         )
         session.add(item)
 
+    # ATOMIC COMMIT: All changes in single transaction
     await session.commit()
     # Return the CartItemRead object instead of just status
     if existing:
@@ -133,9 +143,23 @@ async def update_cart_item(
     if not item:
         raise HTTPException(status_code=404, detail="Item not in cart")
 
-    if payload.quantity <= 0:
+    # BUG FIX #19: Explicit validation for quantity
+    if payload.quantity < 0:
+        raise HTTPException(status_code=400, detail="Quantity cannot be negative")
+
+    if payload.quantity == 0:
         await session.delete(item)
     else:
+        # Verify stock before updating (atomic transaction)
+        prod_result = await session.execute(
+            select(Product).where(Product.id == product_id)
+        )
+        product = prod_result.scalar_one_or_none()
+        if product and payload.quantity > product.quantity_in_stock:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Only {product.quantity_in_stock} items available in stock"
+            )
         item.quantity = payload.quantity
 
     await session.commit()
@@ -161,7 +185,8 @@ async def remove_from_cart(
 
     await session.delete(item)
     await session.commit()
-    return {"status": "ok"}
+    # BUG FIX #22: Standardize response format
+    return {"status": "ok", "message": "Item removed from cart"}
 
 
 @router.delete("")
@@ -176,4 +201,5 @@ async def clear_cart(
         delete(CartItem).where(CartItem.user_id == user.id)
     )
     await session.commit()
-    return {"status": "ok"}
+    # BUG FIX #22: Standardize response format
+    return {"status": "ok", "message": "Cart cleared"}

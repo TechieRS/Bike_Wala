@@ -259,7 +259,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
                 disabled={
                   !email ||
                   !password ||
-                  (mode === "signup" && (!firstName || !phone))
+                  (mode === "signup" && (!firstName || !lastName || !phone))
                 }
                 fontWeight="700"
                 fontSize="md"

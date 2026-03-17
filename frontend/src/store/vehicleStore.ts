@@ -23,18 +23,19 @@ interface VehicleModel {
 
 interface VehicleStore {
   // State
-  selectedBrand: string;
-  selectedModel: string;
+  // BUG FIX #32: Change selectedBrand/selectedModel to number type for type consistency
+  selectedBrand: number | null;
+  selectedModel: number | null;
   brands: Brand[];
   vehicleModels: VehicleModel[];
   loading: boolean;
   error: string | null;
 
   // Actions
-  setBrand: (brandId: string) => void;
-  setModel: (modelId: string) => void;
+  setBrand: (brandId: number | null) => void;
+  setModel: (modelId: number | null) => void;
   loadBrands: () => Promise<void>;
-  loadVehicleModels: (brandId: string) => Promise<void>;
+  loadVehicleModels: (brandId: number) => Promise<void>;
   reset: () => void;
 }
 
@@ -45,18 +46,18 @@ export const useVehicleStore = create<VehicleStore>()(
   devtools(
     (set) => ({
       // Initial State
-      selectedBrand: "",
-      selectedModel: "",
+      selectedBrand: null,
+      selectedModel: null,
       brands: [],
       vehicleModels: [],
       loading: false,
       error: null,
 
       // Actions
-      setBrand: (brandId: string) =>
+      setBrand: (brandId: number | null) =>
         set({ selectedBrand: brandId }, false, "vehicle/setBrand"),
 
-      setModel: (modelId: string) =>
+      setModel: (modelId: number | null) =>
         set({ selectedModel: modelId }, false, "vehicle/setModel"),
 
       /**
@@ -97,7 +98,7 @@ export const useVehicleStore = create<VehicleStore>()(
       /**
        * Fetch vehicle models for a specific brand
        */
-      loadVehicleModels: async (brandId: string) => {
+      loadVehicleModels: async (brandId: number) => {
         set({ loading: true, error: null });
         try {
           const response = await fetch(
@@ -142,8 +143,8 @@ export const useVehicleStore = create<VehicleStore>()(
       reset: () =>
         set(
           {
-            selectedBrand: "",
-            selectedModel: "",
+            selectedBrand: null,
+            selectedModel: null,
             brands: [],
             vehicleModels: [],
             loading: false,

@@ -66,8 +66,16 @@ export const useProductStore = create<ProductStore>()(
       fetchProductsByVehicle: async (brandId: string, modelId: string) => {
         set({ loading: true, error: null });
         try {
+          // BUG FIX #4: Validate URL parameters are valid integers
+          const brandNum = parseInt(brandId, 10);
+          const modelNum = parseInt(modelId, 10);
+
+          if (!Number.isInteger(brandNum) || !Number.isInteger(modelNum)) {
+            throw new Error("Invalid brand or model ID");
+          }
+
           const response = await fetch(
-            `${API_BASE_URL}/products?brand_id=${brandId}&model_id=${modelId}`,
+            `${API_BASE_URL}/products?brand_id=${brandNum}&model_id=${modelNum}`,
             {
               method: 'GET',
               headers: {

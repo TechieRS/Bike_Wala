@@ -6,6 +6,8 @@ Includes rate limiting for signup and login endpoints.
 
 from datetime import datetime, timedelta, timezone
 from collections import defaultdict
+import threading
+import logging
 
 import bcrypt
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -18,26 +20,32 @@ from config import settings
 from database import get_session
 from models import User, SignupRequest, LoginRequest, UserRead
 
+# Setup logging
+logger = logging.getLogger(__name__)
+
 # Simple in-memory rate limiter (5 requests per minute per IP/email)
+# BUG FIX #7: Add threading.Lock() for thread safety
 _request_tracker: dict[str, list[datetime]] = defaultdict(list)
+_rate_limit_lock = threading.Lock()
 MAX_REQUESTS_PER_MINUTE = 5
 
 def _check_rate_limit(key: str) -> bool:
     """Check if request should be rate limited. Returns True if within limit."""
-    now = datetime.now(timezone.utc)
-    one_minute_ago = now - timedelta(minutes=1)
+    with _rate_limit_lock:
+        now = datetime.now(timezone.utc)
+        one_minute_ago = now - timedelta(minutes=1)
 
-    # Clean up old requests
-    _request_tracker[key] = [
-        req_time for req_time in _request_tracker[key]
-        if req_time > one_minute_ago
-    ]
+        # Clean up old requests
+        _request_tracker[key] = [
+            req_time for req_time in _request_tracker[key]
+            if req_time > one_minute_ago
+        ]
 
-    if len(_request_tracker[key]) >= MAX_REQUESTS_PER_MINUTE:
-        return False
+        if len(_request_tracker[key]) >= MAX_REQUESTS_PER_MINUTE:
+            return False
 
-    _request_tracker[key].append(now)
-    return True
+        _request_tracker[key].append(now)
+        return True
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -66,12 +74,19 @@ async def get_current_user(
     try:
         payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
         user_id = int(payload["sub"])
-    except (JWTError, KeyError, ValueError):
+    except JWTError as e:
+        # BUG FIX #13: Add logging for JWT errors
+        logger.error(f"JWT decode error: {str(e)}")
+        raise HTTPException(status_code=401, detail="Invalid token")
+    except (KeyError, ValueError) as e:
+        # BUG FIX #13: Add logging for missing or invalid user_id
+        logger.error(f"Token validation error: {str(e)}")
         raise HTTPException(status_code=401, detail="Invalid token")
 
     result = await session.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
     if not user:
+        logger.warning(f"User not found for ID: {user_id}")
         raise HTTPException(status_code=401, detail="User not found")
     return user
 

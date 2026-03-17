@@ -45,5 +45,19 @@ class Settings(BaseSettings):
             raise ValueError("JWT_SECRET must be at least 32 characters long for security")
         return v
 
+    @field_validator("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET")
+    @classmethod
+    def validate_razorpay_keys(cls, v: str) -> str:
+        """BUG FIX #28: Validate that Razorpay keys are not placeholder/unconfigured in production"""
+        import os
+        # Only validate in production environment
+        if os.getenv("ENVIRONMENT") == "production":
+            if not v or "xxxx" in v or v.startswith("pk_test") or v.startswith("sk_test"):
+                raise ValueError(
+                    "Razorpay keys must be configured for production environment. "
+                    "Use production keys (pk_live, sk_live) and set via environment variables."
+                )
+        return v
+
 
 settings = Settings()

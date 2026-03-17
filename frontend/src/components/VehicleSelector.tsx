@@ -59,10 +59,12 @@ const VehicleSelector: React.FC = () => {
     const initializeBrands = async () => {
       try {
         await loadBrands();
-      } catch {
+      } catch (error) {
+        // BUG FIX #26: Reference error object in catch block
+        const errorMsg = error instanceof Error ? error.message : "Failed to load brands";
         toaster.create({
           title: "Error loading brands",
-          description: "Please refresh the page and try again",
+          description: errorMsg,
           type: "error",
           duration: 4000,
         });
@@ -73,9 +75,9 @@ const VehicleSelector: React.FC = () => {
   }, [loadBrands]);
 
   const handleBrandChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const brandId = e.target.value;
+    const brandId = e.target.value ? parseInt(e.target.value, 10) : null;
     setBrand(brandId);
-    setModel("");
+    setModel(null);
 
     if (!brandId) {
       return;
@@ -84,10 +86,12 @@ const VehicleSelector: React.FC = () => {
     setIsLoadingModels(true);
     try {
       await loadVehicleModels(brandId);
-    } catch {
+    } catch (error) {
+      // BUG FIX #26: Reference error object in catch block
+      const errorMsg = error instanceof Error ? error.message : "Failed to fetch models for this brand";
       toaster.create({
         title: "Error loading models",
-        description: "Failed to fetch models for this brand",
+        description: errorMsg,
         type: "error",
         duration: 4000,
       });
@@ -95,16 +99,18 @@ const VehicleSelector: React.FC = () => {
   };
 
   const handleModelChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const modelId = e.target.value;
+    const modelId = e.target.value ? parseInt(e.target.value, 10) : null;
     setModel(modelId);
 
     if (modelId && selectedBrand) {
       try {
-        await fetchProductsByVehicle(selectedBrand, modelId);
-      } catch {
+        await fetchProductsByVehicle(selectedBrand.toString(), modelId.toString());
+      } catch (error) {
+        // BUG FIX #26: Reference error object in catch block
+        const errorMsg = error instanceof Error ? error.message : "Failed to fetch products for this vehicle";
         toaster.create({
           title: "Error loading products",
-          description: "Failed to fetch products for this vehicle",
+          description: errorMsg,
           type: "error",
           duration: 4000,
         });
@@ -113,11 +119,11 @@ const VehicleSelector: React.FC = () => {
   };
 
   const getSelectedBrandName = () =>
-    brands.find((b) => b.id.toString() === selectedBrand)?.name ||
+    brands.find((b) => b.id === selectedBrand)?.name ||
     "Select Brand";
 
   const getSelectedModelName = () =>
-    vehicleModels.find((m) => m.id.toString() === selectedModel)?.name ||
+    vehicleModels.find((m) => m.id === selectedModel)?.name ||
     "Select Model";
 
   const selectStyles: React.CSSProperties = {
@@ -194,7 +200,7 @@ const VehicleSelector: React.FC = () => {
                   Vehicle Brand
                 </Text>
                 <select
-                  value={selectedBrand}
+                  value={selectedBrand?.toString() || ""}
                   onChange={handleBrandChange}
                   disabled={loading}
                   style={{
@@ -208,7 +214,7 @@ const VehicleSelector: React.FC = () => {
                     <option>Loading brands...</option>
                   ) : (
                     brands.map((brand) => (
-                      <option key={brand.id} value={brand.id}>
+                      <option key={brand.id} value={brand.id.toString()}>
                         {brand.name}
                       </option>
                     ))
@@ -229,7 +235,7 @@ const VehicleSelector: React.FC = () => {
                   Vehicle Model
                 </Text>
                 <select
-                  value={selectedModel}
+                  value={selectedModel?.toString() || ""}
                   onChange={handleModelChange}
                   disabled={!selectedBrand || isLoadingModels}
                   style={{
@@ -246,7 +252,7 @@ const VehicleSelector: React.FC = () => {
                     <option>Loading models...</option>
                   ) : vehicleModels.length > 0 ? (
                     vehicleModels.map((model) => (
-                      <option key={model.id} value={model.id}>
+                      <option key={model.id} value={model.id.toString()}>
                         {model.name} ({model.year})
                       </option>
                     ))
@@ -299,8 +305,8 @@ const VehicleSelector: React.FC = () => {
                     variant="ghost"
                     colorPalette="blue"
                     onClick={() => {
-                      setBrand("");
-                      setModel("");
+                      setBrand(null);
+                      setModel(null);
                     }}
                     _hover={{ bg: "blue.100" }}
                   >

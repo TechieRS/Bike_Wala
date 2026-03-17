@@ -4,7 +4,7 @@
  * Dark theme with orange accent
  */
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Box,
   Flex,
@@ -30,7 +30,6 @@ const Navbar: React.FC = () => {
   const totalItems = useCartStore((state) => state.totalItems);
   const { clearCart } = useCartStore();
   const { user, logout: storeLogout } = useUserStore();
-  const { filterByCategory } = useProductStore();
   const [authOpen, setAuthOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -41,7 +40,8 @@ const Navbar: React.FC = () => {
     clearCart();
   };
 
-  const handleSearch = () => {
+  // BUG FIX #20: Extract error handling with specific error info
+  const handleSearch = useCallback(() => {
     if (!searchQuery.trim()) return;
     // Scroll to products section
     document
@@ -49,37 +49,49 @@ const Navbar: React.FC = () => {
       ?.scrollIntoView({ behavior: "smooth" });
     // Filter products by search query
     const query = searchQuery.toLowerCase();
-    const { products: allProducts } = useProductStore.getState();
-    const filtered = allProducts.filter(
-      (p) =>
-        p.name.toLowerCase().includes(query) ||
-        p.category.toLowerCase().includes(query) ||
-        (p.description && p.description.toLowerCase().includes(query)),
-    );
-    useProductStore.setState({
-      filteredProducts: filtered,
-      selectedCategory: "All",
-    });
-    // Clear search input after search
-    setSearchQuery("");
-  };
+
+    // BUG FIX #18: Move getState() inside useEffect/callback instead of component render
+    try {
+      const { products: allProducts } = useProductStore.getState();
+      const filtered = allProducts.filter(
+        (p) =>
+          p.name.toLowerCase().includes(query) ||
+          p.category.toLowerCase().includes(query) ||
+          (p.description && p.description.toLowerCase().includes(query)),
+      );
+      useProductStore.setState({
+        filteredProducts: filtered,
+        selectedCategory: "All",
+      });
+      // Clear search input after search
+      setSearchQuery("");
+    } catch (error) {
+      console.error("Search error:", error);
+    }
+  }, [searchQuery]);
 
   const handleSearchKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") handleSearch();
   };
 
-  const handleCategoryClick = (label: string, href: string) => {
+  // BUG FIX #31: Memoize category click handler with useCallback
+  const handleCategoryClick = useCallback((label: string, href: string) => {
     // Scroll to the target section
     const targetId = href.replace("#", "");
     document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth" });
 
     // Filter products by category if applicable
-    if (label === "LUGGAGE & TOURING") {
-      filterByCategory("Top Box");
-    } else if (label === "BIKE ACCESSORIES") {
-      filterByCategory("All");
+    try {
+      const { filterByCategory } = useProductStore.getState();
+      if (label === "LUGGAGE & TOURING") {
+        filterByCategory("Top Box");
+      } else if (label === "BIKE ACCESSORIES") {
+        filterByCategory("All");
+      }
+    } catch (error) {
+      console.error("Category filter error:", error);
     }
-  };
+  }, []);
 
   return (
     <Box as="header" position="sticky" top={0} zIndex={1000}>

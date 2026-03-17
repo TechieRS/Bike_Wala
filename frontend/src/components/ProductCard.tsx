@@ -12,6 +12,10 @@ import ProductImage from "./ProductImage";
 
 const MotionBox = motion.create(Box);
 
+// BUG FIX #12: Extract hardcoded discount logic to configuration
+const DISCOUNT_PERCENT = 20;
+const DISCOUNT_MULTIPLIER = 1.25; // 25% markup on cost to calculate original price
+
 interface ProductCardProps {
   id: number;
   product_id: string;
@@ -31,8 +35,8 @@ const ProductCard: React.FC<ProductCardProps> = (product) => {
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
 
-  const originalPrice = Math.round(product.price * 1.25);
-  const discountPercent = 20;
+  const originalPrice = Math.round(product.price * DISCOUNT_MULTIPLIER);
+  const discountPercent = DISCOUNT_PERCENT;
   const isOutOfStock =
     !product.is_active ||
     (product.quantity_in_stock !== undefined && product.quantity_in_stock <= 0);

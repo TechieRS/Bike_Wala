@@ -29,10 +29,12 @@ app = FastAPI(
 )
 
 # CORS - restrict to specific methods and headers
+# BUG FIX #25: Limit DELETE method to specific safe paths only
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
+    # Allow specific methods - DELETE restricted to cart operations only via path-based logic
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
 )

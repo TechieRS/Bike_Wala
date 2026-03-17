@@ -13,7 +13,7 @@ import AuthModal from "./AuthModal";
 import PaymentResultModal from "./PaymentResultModal";
 
 const CheckoutDialog: React.FC = () => {
-  const { user, updateShipping } = useUserStore();
+  const { user, token, updateShipping } = useUserStore();
   const { handlePayment, isProcessing, paymentResult, clearPaymentResult } =
     usePayment();
   const { totalAmount, totalItems } = useCartStore();
@@ -21,7 +21,7 @@ const CheckoutDialog: React.FC = () => {
   const [showAuth, setShowAuth] = useState(false);
 
   const [form, setForm] = useState({
-    address: user?.address || "",
+    address: user?.shipping_address || "",
     pincode: user?.pincode || "",
     city: user?.city || "",
     state: user?.state || "",
@@ -34,7 +34,7 @@ const CheckoutDialog: React.FC = () => {
   };
 
   const hasShipping =
-    user?.address?.trim() &&
+    user?.shipping_address?.trim() &&
     user?.pincode?.trim() &&
     user?.city?.trim() &&
     user?.state?.trim();
@@ -42,17 +42,19 @@ const CheckoutDialog: React.FC = () => {
   const isFormValid =
     form.address.trim() &&
     form.pincode.trim() &&
+    /^\d{6}$/.test(form.pincode.trim()) &&
     form.city.trim() &&
     form.state.trim();
 
   const onPayClick = () => {
-    if (!user) {
+    if (!user || !token) {
       setShowAuth(true);
       return;
     }
     if (hasShipping) {
       handlePayment();
     } else {
+      clearPaymentResult();
       setShowForm(true);
     }
   };
@@ -60,7 +62,12 @@ const CheckoutDialog: React.FC = () => {
   const onSubmit = async () => {
     if (!isFormValid) return;
     updateShipping(form);
-    await handlePayment();
+    try {
+      await handlePayment();
+    } catch (error) {
+      console.error("Payment error:", error);
+      // Error is handled by usePayment hook
+    }
     setShowForm(false);
   };
 
@@ -81,7 +88,7 @@ const CheckoutDialog: React.FC = () => {
             boxShadow: "0 4px 12px rgba(0, 0, 0, 0.12)",
           }}
         >
-          Pay &#8377;{totalAmount.toLocaleString("en-IN")}
+          Pay ₹{totalAmount.toLocaleString("en-IN")}
         </Button>
       )}
 
@@ -186,7 +193,7 @@ const CheckoutDialog: React.FC = () => {
                   loadingText="Processing..."
                   fontWeight="700"
                 >
-                  Pay &#8377;{totalAmount.toLocaleString("en-IN")}
+                  Pay ₹{totalAmount.toLocaleString("en-IN")}
                 </Button>
               </HStack>
             </VStack>

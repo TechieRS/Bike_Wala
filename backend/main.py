@@ -28,13 +28,13 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS
+# CORS - restrict to specific methods and headers
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 # Routers — mounted under /api prefix

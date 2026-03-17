@@ -16,6 +16,7 @@ const CATEGORIES = [
     icon: "\u{1F3CD}",
     color: "#3b82f6",
     bg: "linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)",
+    scrollTo: "vehicle-selector",
   },
   {
     title: "Bike Accessories",
@@ -23,6 +24,7 @@ const CATEGORIES = [
     icon: "\u{1F527}",
     color: "#f97316",
     bg: "linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)",
+    scrollTo: "products-section",
   },
   {
     title: "Luggage & Touring",
@@ -30,6 +32,7 @@ const CATEGORIES = [
     icon: "\u{1F9F3}",
     color: "#22c55e",
     bg: "linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)",
+    scrollTo: "products-section",
   },
 ];
 
@@ -55,6 +58,11 @@ const CategoryStrip: React.FC = () => {
               boxShadow: `0 8px 24px ${cat.color}20`,
             }}
             style={{ transition: "all 0.3s ease" }}
+            onClick={() =>
+              document
+                .getElementById(cat.scrollTo)
+                ?.scrollIntoView({ behavior: "smooth" })
+            }
           >
             <VStack align="start" gap={3}>
               <Text fontSize="3xl">{cat.icon}</Text>

@@ -1,14 +1,15 @@
 /**
  * usePayment Hook
  * Handles Razorpay checkout flow:
- * 1. POST to backend to create Razorpay order
- * 2. Open Razorpay checkout (or demo mode)
- * 3. Verify signature on backend
- * 4. Show success/failure via paymentResult state
+ * 1. Sync cart to backend (auth required)
+ * 2. POST shipping info to create order (backend calculates total from cart)
+ * 3. Open Razorpay checkout with UPI/GPay/Cards/Wallets
+ * 4. Verify signature on backend
+ * 5. Show success/failure via paymentResult state
  */
 
 import { useState, useCallback } from "react";
-import { useRazorpay, type RazorpayOrderOptions } from "react-razorpay";
+import { useRazorpay } from "react-razorpay";
 import { useCartStore } from "../store/cartStore";
 import { useUserStore } from "../store/userStore";
 
@@ -18,17 +19,18 @@ const API_BASE_URL =
 export interface PaymentResult {
   status: "success" | "failed";
   orderId?: string;
-  amount?: number;
+  amount?: number; // in paise
 }
 
 export const usePayment = () => {
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [paymentResult, setPaymentResult] = useState<PaymentResult | null>(
     null,
   );
   const { Razorpay } = useRazorpay();
-  const { items, totalAmount, clearCart } = useCartStore();
-  const { user } = useUserStore();
+  const { items, clearCart } = useCartStore();
+  const { user, token } = useUserStore();
 
   const clearPaymentResult = useCallback(() => setPaymentResult(null), []);
 
@@ -49,8 +51,50 @@ export const usePayment = () => {
     return res.ok;
   };
 
+  /** Sync local cart items to backend before checkout with AbortController for cleanup */
+  const syncCartToServer = async (abortSignal?: AbortSignal) => {
+    if (!token || items.length === 0) return;
+
+    setIsSyncing(true);
+    try {
+      // Clear server cart first, then batch add all local items
+      await fetch(`${API_BASE_URL}/cart`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+        signal: abortSignal,
+      });
+
+      // Batch operations: use Promise.all for parallel requests
+      await Promise.all(
+        items.map((item) =>
+          fetch(`${API_BASE_URL}/cart`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              product_id: item.id,
+              quantity: item.quantity,
+            }),
+            signal: abortSignal,
+          }),
+        ),
+      );
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") {
+        console.warn("Cart sync was cancelled");
+      } else {
+        console.warn("Cart sync to server failed:", error);
+      }
+      // Continue with checkout even if sync fails - local cart is source of truth
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   const handlePayment = useCallback(async () => {
-    if (!user) {
+    if (!user || !token) {
       return;
     }
 
@@ -62,29 +106,27 @@ export const usePayment = () => {
 
     setIsProcessing(true);
     try {
-      // 1. Create order on backend
+      // 1. Sync cart to backend first
+      await syncCartToServer();
+
+      // 2. Create order on backend (backend calculates total from cart)
       const response = await fetch(`${API_BASE_URL}/payments/create-order`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
-          email: user.email,
-          phone: user.phone,
-          name: fullName,
-          shipping_address: user.address,
-          pincode: user.pincode,
-          city: user.city,
-          state: user.state,
-          amount: totalAmount * 100,
-          currency: "INR",
-          notes: {
-            items_count: items.length,
-            source: "bikewala-web",
-          },
+          shipping_address: user.shipping_address || "",
+          pincode: user.pincode || "",
+          city: user.city || "",
+          state: user.state || "",
         }),
       });
 
       if (!response.ok) {
-        throw new Error("Failed to create payment order");
+        const err = await response.json().catch(() => null);
+        throw new Error(err?.detail || "Failed to create payment order");
       }
 
       const orderData = await response.json();
@@ -105,8 +147,8 @@ export const usePayment = () => {
         return;
       }
 
-      // 2. Open Razorpay checkout
-      const options: RazorpayOrderOptions = {
+      // 3. Open Razorpay checkout with all payment methods
+      const options = {
         key: orderData.key_id,
         amount: orderData.amount,
         currency: orderData.currency,
@@ -117,16 +159,44 @@ export const usePayment = () => {
           name: fullName,
           email: user.email,
           contact: user.phone,
+          method: "upi",
+        },
+        config: {
+          display: {
+            blocks: {
+              utib: {
+                name: "Pay using UPI",
+                instruments: [
+                  { method: "upi", flows: ["qr", "collect", "intent"] },
+                ],
+              },
+              other: {
+                name: "Other Payment Methods",
+                instruments: [
+                  { method: "card" },
+                  { method: "netbanking" },
+                  { method: "wallet" },
+                ],
+              },
+            },
+            sequence: ["block.utib", "block.other"],
+            preferences: { show_default_blocks: true },
+          },
         },
         theme: {
           color: "#f97316",
+        },
+        modal: {
+          ondismiss: () => {
+            setIsProcessing(false);
+          },
         },
         handler: async (response: {
           razorpay_order_id: string;
           razorpay_payment_id: string;
           razorpay_signature: string;
         }) => {
-          // 3. Verify signature on backend
+          // 4. Verify signature on backend
           const verified = await verifyPayment(
             response.razorpay_order_id,
             response.razorpay_payment_id,
@@ -145,7 +215,7 @@ export const usePayment = () => {
         },
       };
 
-      const razorpayInstance = new Razorpay(options);
+      const razorpayInstance = new Razorpay(options as any);
       razorpayInstance.on("payment.failed", () => {
         setPaymentResult({ status: "failed" });
       });
@@ -156,7 +226,7 @@ export const usePayment = () => {
     } finally {
       setIsProcessing(false);
     }
-  }, [Razorpay, items, totalAmount, user, clearCart]);
+  }, [Razorpay, items, user, token, clearCart]);
 
   return { handlePayment, isProcessing, paymentResult, clearPaymentResult };
 };

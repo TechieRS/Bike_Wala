@@ -1,9 +1,11 @@
 """
 Auth Routes
 Signup, login, and current user endpoints with JWT
+Includes rate limiting for signup and login endpoints.
 """
 
 from datetime import datetime, timedelta, timezone
+from collections import defaultdict
 
 import bcrypt
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -15,6 +17,27 @@ from sqlmodel import select
 from config import settings
 from database import get_session
 from models import User, SignupRequest, LoginRequest, UserRead
+
+# Simple in-memory rate limiter (5 requests per minute per IP/email)
+_request_tracker: dict[str, list[datetime]] = defaultdict(list)
+MAX_REQUESTS_PER_MINUTE = 5
+
+def _check_rate_limit(key: str) -> bool:
+    """Check if request should be rate limited. Returns True if within limit."""
+    now = datetime.now(timezone.utc)
+    one_minute_ago = now - timedelta(minutes=1)
+
+    # Clean up old requests
+    _request_tracker[key] = [
+        req_time for req_time in _request_tracker[key]
+        if req_time > one_minute_ago
+    ]
+
+    if len(_request_tracker[key]) >= MAX_REQUESTS_PER_MINUTE:
+        return False
+
+    _request_tracker[key].append(now)
+    return True
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -58,6 +81,13 @@ async def signup(
     payload: SignupRequest,
     session: AsyncSession = Depends(get_session),
 ):
+    # Rate limit by email address
+    if not _check_rate_limit(f"signup:{payload.email}"):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many signup attempts. Please try again later."
+        )
+
     # Check if email already exists
     result = await session.execute(select(User).where(User.email == payload.email))
     if result.scalar_one_or_none():
@@ -86,6 +116,13 @@ async def login(
     payload: LoginRequest,
     session: AsyncSession = Depends(get_session),
 ):
+    # Rate limit by email address
+    if not _check_rate_limit(f"login:{payload.email}"):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many login attempts. Please try again later."
+        )
+
     result = await session.execute(select(User).where(User.email == payload.email))
     user = result.scalar_one_or_none()
 

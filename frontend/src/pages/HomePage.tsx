@@ -28,7 +28,7 @@ const HomePage: React.FC = () => {
   const categories = ["All", ...new Set(products.map((p) => p.category))];
 
   return (
-    <Box>
+    <Box pb={{ base: totalItems > 0 ? "120px" : "0", md: "0" }}>
       {/* Hero Banner Carousel */}
       <HeroCarousel />
 
@@ -36,7 +36,7 @@ const HomePage: React.FC = () => {
       <CategoryStrip />
 
       {/* Vehicle Selector */}
-      <Container maxW="container.xl" py={4}>
+      <Container maxW="container.xl" py={4} id="vehicle-selector">
         <VehicleSelector />
       </Container>
 
@@ -47,7 +47,7 @@ const HomePage: React.FC = () => {
       <BrandCarousel />
 
       {/* Products Section */}
-      <Container maxW="container.xl" py={8}>
+      <Container maxW="container.xl" py={8} id="products-section">
         <VStack gap={6} align="stretch">
           {/* Section Header */}
           <Box textAlign="center">
@@ -117,7 +117,7 @@ const HomePage: React.FC = () => {
                   {totalItems} {totalItems === 1 ? "item" : "items"} in cart
                 </Text>
                 <Text fontSize="xl" fontWeight="700" color="gray.900">
-                  &#8377;{totalAmount.toLocaleString("en-IN")}
+                  ₹{totalAmount.toLocaleString("en-IN")}
                 </Text>
               </VStack>
               <Box minW={{ base: "100%", md: "200px" }}>

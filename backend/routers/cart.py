@@ -49,12 +49,20 @@ async def add_to_cart(
     session: AsyncSession = Depends(get_session),
 ):
     """Add item to cart or update quantity if exists"""
-    # Verify product exists
-    prod = await session.execute(
+    # Verify product exists and check stock
+    prod_result = await session.execute(
         select(Product).where(Product.id == payload.product_id)
     )
-    if not prod.scalar_one_or_none():
+    product = prod_result.scalar_one_or_none()
+    if not product:
         raise HTTPException(status_code=404, detail="Product not found")
+
+    # Validate stock before adding
+    if payload.quantity > product.quantity_in_stock:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Only {product.quantity_in_stock} items available in stock"
+        )
 
     # Check if already in cart
     result = await session.execute(
@@ -66,7 +74,14 @@ async def add_to_cart(
     existing = result.scalar_one_or_none()
 
     if existing:
-        existing.quantity += payload.quantity
+        # Validate total quantity doesn't exceed stock
+        new_quantity = existing.quantity + payload.quantity
+        if new_quantity > product.quantity_in_stock:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Only {product.quantity_in_stock} items available in stock"
+            )
+        existing.quantity = new_quantity
     else:
         item = CartItem(
             user_id=user.id,
@@ -76,7 +91,28 @@ async def add_to_cart(
         session.add(item)
 
     await session.commit()
-    return {"status": "ok"}
+    # Return the CartItemRead object instead of just status
+    if existing:
+        cart_item_result = await session.execute(
+            select(CartItem).where(
+                CartItem.user_id == user.id,
+                CartItem.product_id == payload.product_id,
+            )
+        )
+        cart_item = cart_item_result.scalar_one_or_none()
+    else:
+        cart_item = item
+
+    # Refresh to get the item
+    await session.refresh(cart_item)
+    return CartItemRead(
+        id=cart_item.id,
+        product_id=cart_item.product_id,
+        product_name=product.name,
+        product_price=product.price,
+        product_image=product.thumbnail_url or product.image_url,
+        quantity=cart_item.quantity,
+    ).model_dump()
 
 
 @router.put("/{product_id}")
@@ -134,11 +170,10 @@ async def clear_cart(
     session: AsyncSession = Depends(get_session),
 ):
     """Remove all items from cart"""
-    result = await session.execute(
-        select(CartItem).where(CartItem.user_id == user.id)
+    from sqlalchemy import delete
+    # Use bulk delete instead of looping
+    await session.execute(
+        delete(CartItem).where(CartItem.user_id == user.id)
     )
-    items = result.scalars().all()
-    for item in items:
-        await session.delete(item)
     await session.commit()
     return {"status": "ok"}

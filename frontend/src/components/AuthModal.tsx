@@ -36,6 +36,13 @@ const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
     setError("");
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleSubmit();
+    }
+  };
+
   const handleSubmit = async () => {
     setError("");
     setLoading(true);
@@ -128,7 +135,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ open, onClose }) => {
             p={5}
             boxShadow="0 -4px 24px rgba(0,0,0,0.08)"
           >
-            <VStack gap={4} align="stretch">
+            <VStack gap={4} align="stretch" onKeyDown={handleKeyDown}>
               {/* Login / Signup toggle */}
               <HStack bg="gray.100" borderRadius="lg" p={1} gap={0}>
                 <Button

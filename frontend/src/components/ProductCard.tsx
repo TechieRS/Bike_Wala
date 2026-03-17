@@ -22,6 +22,8 @@ interface ProductCardProps {
   thumbnail_url: string | null;
   category: string;
   sku: string;
+  is_active?: boolean;
+  quantity_in_stock?: number;
 }
 
 const ProductCard: React.FC<ProductCardProps> = (product) => {
@@ -31,8 +33,12 @@ const ProductCard: React.FC<ProductCardProps> = (product) => {
 
   const originalPrice = Math.round(product.price * 1.25);
   const discountPercent = 20;
+  const isOutOfStock =
+    !product.is_active ||
+    (product.quantity_in_stock !== undefined && product.quantity_in_stock <= 0);
 
   const handleAddToCart = () => {
+    if (isOutOfStock) return;
     addItem({
       id: product.id,
       product_id: product.product_id,
@@ -74,6 +80,25 @@ const ProductCard: React.FC<ProductCardProps> = (product) => {
       >
         -{discountPercent}%
       </Badge>
+
+      {/* Out of Stock Badge */}
+      {isOutOfStock && (
+        <Badge
+          position="absolute"
+          top={3}
+          left={3}
+          zIndex={2}
+          bg="gray.600"
+          color="white"
+          fontSize="xs"
+          fontWeight="700"
+          px={2}
+          py={0.5}
+          borderRadius="sm"
+        >
+          Out of Stock
+        </Badge>
+      )}
 
       {/* Wishlist Heart */}
       <Box
@@ -119,15 +144,17 @@ const ProductCard: React.FC<ProductCardProps> = (product) => {
           bottom={0}
           left={0}
           right={0}
-          bg="blackAlpha.700"
+          bg={isOutOfStock ? "blackAlpha.400" : "blackAlpha.700"}
           py={2.5}
-          opacity={isHovered ? 1 : 0}
-          transform={isHovered ? "translateY(0)" : "translateY(100%)"}
+          opacity={isHovered && !isOutOfStock ? 1 : 0}
+          transform={
+            isHovered && !isOutOfStock ? "translateY(0)" : "translateY(100%)"
+          }
           transition="all 0.3s ease"
           textAlign="center"
-          cursor="pointer"
+          cursor={isOutOfStock ? "not-allowed" : "pointer"}
           onClick={handleAddToCart}
-          _hover={{ bg: "#f97316" }}
+          _hover={!isOutOfStock ? { bg: "#f97316" } : {}}
         >
           <Text
             fontSize="xs"
@@ -135,7 +162,7 @@ const ProductCard: React.FC<ProductCardProps> = (product) => {
             color="white"
             letterSpacing="0.05em"
           >
-            ADD TO CART
+            {isOutOfStock ? "OUT OF STOCK" : "ADD TO CART"}
           </Text>
         </Box>
       </Box>
@@ -166,10 +193,10 @@ const ProductCard: React.FC<ProductCardProps> = (product) => {
 
         <HStack gap={2} align="baseline">
           <Text fontSize="lg" fontWeight="700" color="gray.900">
-            &#8377;{product.price.toLocaleString("en-IN")}
+            ₹{product.price.toLocaleString("en-IN")}
           </Text>
           <Text fontSize="sm" color="gray.400" textDecoration="line-through">
-            &#8377;{originalPrice.toLocaleString("en-IN")}
+            ₹{originalPrice.toLocaleString("en-IN")}
           </Text>
         </HStack>
       </VStack>

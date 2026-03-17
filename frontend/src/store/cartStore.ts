@@ -11,7 +11,7 @@ const API_BASE_URL =
 
 interface CartItem {
   id: number;
-  product_id: string;
+  product_id: number;
   name: string;
   price: number;
   image_url: string;
@@ -155,7 +155,7 @@ export const useCartStore = create<CartStore>()(
                 quantity: number;
               }) => ({
                 id: i.product_id,
-                product_id: String(i.product_id),
+                product_id: i.product_id,
                 name: i.product_name,
                 price: i.product_price,
                 image_url: i.product_image || "",

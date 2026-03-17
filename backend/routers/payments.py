@@ -1,6 +1,8 @@
 """
 Payment Routes
-Razorpay order creation and webhook handler
+Razorpay order creation, verification, and webhook handler.
+Requires authentication. Creates OrderItems from user's cart.
+Server-side price validation (never trusts client amount).
 """
 
 import hashlib
@@ -10,7 +12,9 @@ import uuid
 
 import razorpay
 from fastapi import APIRouter, Depends, Request, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 from sqlmodel import select
 
 from config import settings
@@ -18,12 +22,14 @@ from database import get_session
 from models import (
     User,
     Order,
+    OrderItem,
     Payment,
+    CartItem,
     PaymentStatus,
     OrderStatus,
-    RazorpayOrderRequest,
     PaymentVerifyRequest,
 )
+from routers.auth import get_current_user
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -43,50 +49,71 @@ else:
     razorpay_client = None
 
 
+class CheckoutRequest(BaseModel):
+    """Shipping info for the order. Price is calculated server-side from cart."""
+    shipping_address: str
+    pincode: str
+    city: str
+    state: str
+
+
 @router.post("/create-order")
 async def create_razorpay_order(
-    payload: RazorpayOrderRequest,
+    payload: CheckoutRequest,
+    user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """Create a Razorpay order and store a pending Payment record"""
-    # Create Razorpay order (amount must be in paise)
+    """
+    Create a Razorpay order from the authenticated user's cart.
+    Calculates total from actual product prices (server-side).
+    Creates Order + OrderItems. Clears the cart.
+    """
+    # 1. Get user's cart items with product data
+    result = await session.execute(
+        select(CartItem)
+        .where(CartItem.user_id == user.id)
+        .options(selectinload(CartItem.product))
+    )
+    cart_items = result.scalars().all()
+
+    if not cart_items:
+        raise HTTPException(status_code=400, detail="Cart is empty")
+
+    # 2. Calculate total from actual product prices (server-side validation)
+    total_amount = 0.0
+    for item in cart_items:
+        if not item.product or not item.product.is_active:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Product #{item.product_id} is no longer available",
+            )
+        if item.quantity > item.product.quantity_in_stock:
+            raise HTTPException(
+                status_code=400,
+                detail=f"'{item.product.name}' only has {item.product.quantity_in_stock} in stock",
+            )
+        total_amount += item.product.price * item.quantity
+
+    amount_paise = int(round(total_amount * 100))
+
+    # 3. Create Razorpay order
     if _is_demo_mode:
-        # Demo mode: simulate Razorpay order
         razorpay_order = {
             "id": f"order_demo_{uuid.uuid4().hex[:16]}",
-            "amount": int(payload.amount),
-            "currency": payload.currency,
+            "amount": amount_paise,
+            "currency": "INR",
         }
     else:
         razorpay_order = razorpay_client.order.create({
-            "amount": int(payload.amount),
-            "currency": payload.currency,
-            "notes": payload.notes or {},
+            "amount": amount_paise,
+            "currency": "INR",
+            "notes": {"user_id": str(user.id), "items": len(cart_items)},
         })
 
-    # Find or create user by email
-    result = await session.execute(
-        select(User).where(User.email == payload.email)
-    )
-    user = result.scalar_one_or_none()
-    if not user:
-        import bcrypt as _bcrypt
-        name_parts = payload.name.split(maxsplit=1)
-        random_hash = _bcrypt.hashpw(uuid.uuid4().hex.encode("utf-8"), _bcrypt.gensalt()).decode("utf-8")
-        user = User(
-            email=payload.email,
-            phone=payload.phone,
-            first_name=name_parts[0],
-            last_name=name_parts[1] if len(name_parts) > 1 else "",
-            password_hash=random_hash,
-        )
-        session.add(user)
-        await session.flush()
-
-    # Create Order record
+    # 4. Create Order record
     order = Order(
         user_id=user.id,
-        total_amount=payload.amount / 100,
+        total_amount=total_amount,
         status=OrderStatus.PENDING,
         shipping_address=payload.shipping_address,
         pincode=payload.pincode,
@@ -96,21 +123,37 @@ async def create_razorpay_order(
     session.add(order)
     await session.flush()
 
-    # Create Payment record linked to the order
+    # 5. Create OrderItem records from cart
+    for item in cart_items:
+        order_item = OrderItem(
+            order_id=order.id,
+            product_id=item.product_id,
+            quantity=item.quantity,
+            unit_price=item.product.price,
+            total_price=item.product.price * item.quantity,
+        )
+        session.add(order_item)
+
+    # 6. Create Payment record
     payment = Payment(
         razorpay_order_id=razorpay_order["id"],
         order_id=order.id,
-        amount=payload.amount / 100,  # Store in rupees
-        currency=payload.currency,
+        amount=total_amount,
+        currency="INR",
         status=PaymentStatus.PENDING,
     )
     session.add(payment)
+
+    # 7. Clear the user's cart
+    for item in cart_items:
+        await session.delete(item)
+
     await session.commit()
 
     return {
         "razorpay_order_id": razorpay_order["id"],
         "amount": razorpay_order["amount"],
-        "currency": razorpay_order["currency"],
+        "currency": razorpay_order.get("currency", "INR"),
         "key_id": settings.RAZORPAY_KEY_ID,
         "demo": _is_demo_mode,
     }
@@ -121,15 +164,15 @@ async def razorpay_webhook(
     request: Request,
     session: AsyncSession = Depends(get_session),
 ):
-    """
-    Handle Razorpay webhook callbacks.
-    CRITICAL: Raw body is read BEFORE parsing for signature verification.
-    """
-    # 1. Read raw body for signature verification
+    """Handle Razorpay webhook callbacks."""
+    if _is_demo_mode:
+        return {"status": "ok", "demo": True}
+
     body = await request.body()
     signature = request.headers.get("X-Razorpay-Signature", "")
 
-    # 2. HMAC SHA256 signature verification (timing-safe)
+    # Webhook signature verification uses RAZORPAY_WEBHOOK_SECRET (different from KEY_SECRET)
+    # Signed over raw request body
     expected_signature = hmac.new(
         key=settings.RAZORPAY_WEBHOOK_SECRET.encode("utf-8"),
         msg=body,
@@ -139,7 +182,6 @@ async def razorpay_webhook(
     if not hmac.compare_digest(expected_signature, signature):
         raise HTTPException(status_code=400, detail="Invalid webhook signature")
 
-    # 3. Parse payload and handle event
     payload = json.loads(body)
     event = payload.get("event", "")
 
@@ -148,7 +190,6 @@ async def razorpay_webhook(
         razorpay_order_id = payment_entity["order_id"]
         razorpay_payment_id = payment_entity["id"]
 
-        # Update Payment record
         result = await session.execute(
             select(Payment).where(Payment.razorpay_order_id == razorpay_order_id)
         )
@@ -160,7 +201,6 @@ async def razorpay_webhook(
             payment.method = payment_entity.get("method")
             payment.razorpay_signature = signature
 
-            # Update linked Order status to CONFIRMED
             order_result = await session.execute(
                 select(Order).where(Order.id == payment.order_id)
             )
@@ -170,7 +210,6 @@ async def razorpay_webhook(
 
             await session.commit()
 
-    # Always return 200 to prevent Razorpay retries for unhandled events
     return {"status": "ok"}
 
 
@@ -179,31 +218,32 @@ async def verify_payment(
     payload: PaymentVerifyRequest,
     session: AsyncSession = Depends(get_session),
 ):
-    """
-    Verify Razorpay payment signature after client-side checkout.
-    Called by frontend after Razorpay handler fires.
-    """
+    """Verify Razorpay payment signature after client-side checkout."""
+    # Find the payment record first
+    result = await session.execute(
+        select(Payment).where(
+            Payment.razorpay_order_id == payload.razorpay_order_id
+        )
+    )
+    payment = result.scalar_one_or_none()
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment record not found")
+
     # Demo mode: auto-verify
     if _is_demo_mode:
-        result = await session.execute(
-            select(Payment).where(
-                Payment.razorpay_order_id == payload.razorpay_order_id
-            )
+        payment.status = PaymentStatus.SUCCESS
+        payment.razorpay_payment_id = payload.razorpay_payment_id
+        order_result = await session.execute(
+            select(Order).where(Order.id == payment.order_id)
         )
-        payment = result.scalar_one_or_none()
-        if payment:
-            payment.status = PaymentStatus.SUCCESS
-            payment.razorpay_payment_id = payload.razorpay_payment_id
-            order_result = await session.execute(
-                select(Order).where(Order.id == payment.order_id)
-            )
-            order = order_result.scalar_one_or_none()
-            if order:
-                order.status = OrderStatus.CONFIRMED
-            await session.commit()
+        order = order_result.scalar_one_or_none()
+        if order:
+            order.status = OrderStatus.CONFIRMED
+        await session.commit()
         return {"verified": True, "demo": True}
 
     # Real mode: HMAC signature verification
+    # Format: order_id|payment_id, signed with RAZORPAY_KEY_SECRET using SHA256
     message = f"{payload.razorpay_order_id}|{payload.razorpay_payment_id}"
     expected_signature = hmac.new(
         key=settings.RAZORPAY_KEY_SECRET.encode("utf-8"),
@@ -214,27 +254,21 @@ async def verify_payment(
     is_valid = hmac.compare_digest(expected_signature, payload.razorpay_signature)
 
     if not is_valid:
+        payment.status = PaymentStatus.FAILED
+        await session.commit()
         raise HTTPException(status_code=400, detail="Invalid payment signature")
 
-    # Update payment record
-    result = await session.execute(
-        select(Payment).where(
-            Payment.razorpay_order_id == payload.razorpay_order_id
-        )
+    payment.razorpay_payment_id = payload.razorpay_payment_id
+    payment.razorpay_signature = payload.razorpay_signature
+    payment.status = PaymentStatus.SUCCESS
+
+    order_result = await session.execute(
+        select(Order).where(Order.id == payment.order_id)
     )
-    payment = result.scalar_one_or_none()
-    if payment:
-        payment.razorpay_payment_id = payload.razorpay_payment_id
-        payment.razorpay_signature = payload.razorpay_signature
-        payment.status = PaymentStatus.SUCCESS
+    order = order_result.scalar_one_or_none()
+    if order:
+        order.status = OrderStatus.CONFIRMED
 
-        order_result = await session.execute(
-            select(Order).where(Order.id == payment.order_id)
-        )
-        order = order_result.scalar_one_or_none()
-        if order:
-            order.status = OrderStatus.CONFIRMED
-
-        await session.commit()
+    await session.commit()
 
     return {"verified": True}

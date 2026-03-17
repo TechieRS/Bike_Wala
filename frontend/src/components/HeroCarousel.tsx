@@ -126,6 +126,11 @@ const HeroCarousel: React.FC = () => {
                 cursor="pointer"
                 _hover={{ opacity: 0.9, transform: "translateY(-1px)" }}
                 transition="all 0.2s"
+                onClick={() =>
+                  document
+                    .getElementById("vehicle-selector")
+                    ?.scrollIntoView({ behavior: "smooth" })
+                }
               >
                 Shop Now
               </Flex>

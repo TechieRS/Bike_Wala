@@ -19,7 +19,7 @@ export interface AuthUser {
 }
 
 export interface ShippingInfo {
-  address: string;
+  shipping_address: string;
   pincode: string;
   city: string;
   state: string;
@@ -66,7 +66,7 @@ export const useUserStore = create<UserStore>()(
           set(
             {
               token,
-              user: { ...user, address: "", pincode: "", city: "", state: "" },
+              user: { ...user, shipping_address: "", pincode: "", city: "", state: "" },
             },
             false,
             "user/signup",
@@ -89,7 +89,7 @@ export const useUserStore = create<UserStore>()(
           set(
             {
               token,
-              user: { ...user, address: "", pincode: "", city: "", state: "" },
+              user: { ...user, shipping_address: "", pincode: "", city: "", state: "" },
             },
             false,
             "user/login",

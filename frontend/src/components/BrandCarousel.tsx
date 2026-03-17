@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Box, Text, Container, Flex } from "@chakra-ui/react";
+import { useVehicleStore } from "../store/vehicleStore";
 
 const BRANDS = [
   "Royal Enfield",
@@ -26,6 +27,21 @@ const BRANDS = [
 ];
 
 const BrandCarousel: React.FC = () => {
+  const { brands, setBrand, loadVehicleModels } = useVehicleStore();
+
+  const handleBrandClick = async (brandName: string) => {
+    const brand = brands.find(
+      (b) => b.name.toLowerCase() === brandName.toLowerCase(),
+    );
+    if (brand) {
+      setBrand(String(brand.id));
+      await loadVehicleModels(String(brand.id));
+      document
+        .getElementById("vehicle-selector")
+        ?.scrollIntoView({ behavior: "smooth" });
+    }
+  };
+
   return (
     <Container maxW="container.xl" py={8}>
       <Text
@@ -63,6 +79,7 @@ const BrandCarousel: React.FC = () => {
             justifyContent="center"
             cursor="pointer"
             flexShrink={0}
+            onClick={() => handleBrandClick(brand)}
             _hover={{
               borderColor: "#f97316",
               boxShadow: "0 4px 12px rgba(249, 115, 22, 0.15)",

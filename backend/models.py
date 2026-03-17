@@ -7,9 +7,11 @@ from datetime import datetime
 from typing import Optional, List
 from enum import Enum
 import uuid
+import re
 
 from sqlmodel import SQLModel, Field, Relationship, Column, String
 from sqlalchemy import Enum as SQLEnum
+from pydantic import field_validator
 
 
 # ============================================================================
@@ -51,6 +53,24 @@ class User(SQLModel, table=True):
     # Relationships
     orders: List["Order"] = Relationship(back_populates="user", cascade_delete=True)
     cart_items: List["CartItem"] = Relationship(back_populates="user", cascade_delete=True)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: str) -> str:
+        """Validate email format"""
+        email_pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
+        if not re.match(email_pattern, v):
+            raise ValueError("Invalid email format")
+        return v
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str) -> str:
+        """Validate Indian phone number (10 digits)"""
+        phone_pattern = r"^[6-9]\d{9}$"
+        if not re.match(phone_pattern, v):
+            raise ValueError("Invalid Indian phone number. Must be 10 digits starting with 6-9")
+        return v
 
 
 # ============================================================================
@@ -268,6 +288,24 @@ class SignupRequest(SQLModel):
     first_name: str
     last_name: str
     password: str
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: str) -> str:
+        """Validate email format"""
+        email_pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
+        if not re.match(email_pattern, v):
+            raise ValueError("Invalid email format")
+        return v
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str) -> str:
+        """Validate Indian phone number (10 digits)"""
+        phone_pattern = r"^[6-9]\d{9}$"
+        if not re.match(phone_pattern, v):
+            raise ValueError("Invalid Indian phone number. Must be 10 digits starting with 6-9")
+        return v
 
 
 class LoginRequest(SQLModel):

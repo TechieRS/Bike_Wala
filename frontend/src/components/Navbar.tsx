@@ -16,20 +16,70 @@ import {
 } from "@chakra-ui/react";
 import { useCartStore } from "../store/cartStore";
 import { useUserStore } from "../store/userStore";
+import { useProductStore } from "../store/productStore";
 import AuthModal from "./AuthModal";
+import CartDrawer from "./CartDrawer";
 
 const CATEGORIES = [
-  { label: "BIKES", href: "#bikes" },
-  { label: "BIKE ACCESSORIES", href: "#accessories" },
-  { label: "LUGGAGE & TOURING", href: "#luggage" },
+  { label: "BIKES", href: "#vehicle-selector" },
+  { label: "BIKE ACCESSORIES", href: "#products-section" },
+  { label: "LUGGAGE & TOURING", href: "#products-section" },
 ];
 
 const Navbar: React.FC = () => {
   const totalItems = useCartStore((state) => state.totalItems);
-  const { user, logout } = useUserStore();
+  const { clearCart } = useCartStore();
+  const { user, logout: storeLogout } = useUserStore();
+  const { filterByCategory } = useProductStore();
   const [authOpen, setAuthOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+
+  const handleLogout = () => {
+    storeLogout();
+    clearCart();
+  };
+
+  const handleSearch = () => {
+    if (!searchQuery.trim()) return;
+    // Scroll to products section
+    document
+      .getElementById("products-section")
+      ?.scrollIntoView({ behavior: "smooth" });
+    // Filter products by search query
+    const query = searchQuery.toLowerCase();
+    const { products: allProducts } = useProductStore.getState();
+    const filtered = allProducts.filter(
+      (p) =>
+        p.name.toLowerCase().includes(query) ||
+        p.category.toLowerCase().includes(query) ||
+        (p.description && p.description.toLowerCase().includes(query)),
+    );
+    useProductStore.setState({
+      filteredProducts: filtered,
+      selectedCategory: "All",
+    });
+    // Clear search input after search
+    setSearchQuery("");
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") handleSearch();
+  };
+
+  const handleCategoryClick = (label: string, href: string) => {
+    // Scroll to the target section
+    const targetId = href.replace("#", "");
+    document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth" });
+
+    // Filter products by category if applicable
+    if (label === "LUGGAGE & TOURING") {
+      filterByCategory("Top Box");
+    } else if (label === "BIKE ACCESSORIES") {
+      filterByCategory("All");
+    }
+  };
 
   return (
     <Box as="header" position="sticky" top={0} zIndex={1000}>
@@ -103,6 +153,7 @@ const Navbar: React.FC = () => {
                   placeholder="Search for bike accessories..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={handleSearchKeyDown}
                   border="none"
                   borderRadius={0}
                   fontSize="sm"
@@ -118,6 +169,7 @@ const Navbar: React.FC = () => {
                   cursor="pointer"
                   _hover={{ bg: "#ea580c" }}
                   transition="background 0.2s"
+                  onClick={handleSearch}
                 >
                   <Text color="white" fontSize="sm" fontWeight="600">
                     Search
@@ -143,7 +195,7 @@ const Navbar: React.FC = () => {
                     color="whiteAlpha.700"
                     cursor="pointer"
                     _hover={{ color: "white" }}
-                    onClick={logout}
+                    onClick={handleLogout}
                   >
                     Logout
                   </Text>
@@ -160,7 +212,11 @@ const Navbar: React.FC = () => {
                   </Text>
                 </Box>
               )}
-              <Box position="relative" cursor="pointer">
+              <Box
+                position="relative"
+                cursor="pointer"
+                onClick={() => setCartOpen(true)}
+              >
                 <Text fontSize="xs" color="whiteAlpha.700" textAlign="center">
                   Cart
                 </Text>
@@ -198,6 +254,7 @@ const Navbar: React.FC = () => {
                 cursor="pointer"
                 onMouseEnter={() => setActiveCategory(cat.label)}
                 onMouseLeave={() => setActiveCategory(null)}
+                onClick={() => handleCategoryClick(cat.label, cat.href)}
                 bg={activeCategory === cat.label ? "#f97316" : "transparent"}
                 transition="background 0.2s"
               >
@@ -228,13 +285,21 @@ const Navbar: React.FC = () => {
             placeholder="Search accessories..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={handleSearchKeyDown}
             border="none"
             borderRadius={0}
             fontSize="sm"
             h="38px"
             _focus={{ boxShadow: "none" }}
           />
-          <Flex as="button" bg="#f97316" px={4} align="center" cursor="pointer">
+          <Flex
+            as="button"
+            bg="#f97316"
+            px={4}
+            align="center"
+            cursor="pointer"
+            onClick={handleSearch}
+          >
             <Text color="white" fontSize="xs" fontWeight="600">
               Go
             </Text>
@@ -244,6 +309,9 @@ const Navbar: React.FC = () => {
 
       {/* Auth Modal */}
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+
+      {/* Cart Drawer */}
+      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
     </Box>
   );
 };

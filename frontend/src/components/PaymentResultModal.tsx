@@ -1,0 +1,146 @@
+/**
+ * PaymentResultModal Component
+ * Shows payment success or failure with animated overlay
+ */
+
+import React from "react";
+import { Box, Text, VStack, Button } from "@chakra-ui/react";
+
+interface PaymentResultModalProps {
+  open: boolean;
+  onClose: () => void;
+  status: "success" | "failed";
+  orderId?: string;
+  amount?: number;
+}
+
+const PaymentResultModal: React.FC<PaymentResultModalProps> = ({
+  open,
+  onClose,
+  status,
+  orderId,
+  amount,
+}) => {
+  if (!open) return null;
+
+  const isSuccess = status === "success";
+
+  return (
+    <Box
+      position="fixed"
+      top={0}
+      left={0}
+      right={0}
+      bottom={0}
+      bg="blackAlpha.700"
+      zIndex={2000}
+      display="flex"
+      alignItems="center"
+      justifyContent="center"
+      onClick={onClose}
+    >
+      <Box
+        bg="white"
+        borderRadius="2xl"
+        w="90%"
+        maxW="400px"
+        overflow="hidden"
+        onClick={(e) => e.stopPropagation()}
+        boxShadow="0 25px 60px rgba(0,0,0,0.3)"
+      >
+        {/* Status header */}
+        <Box
+          bg={
+            isSuccess
+              ? "linear-gradient(135deg, #059669 0%, #10b981 100%)"
+              : "linear-gradient(135deg, #dc2626 0%, #ef4444 100%)"
+          }
+          py={10}
+          textAlign="center"
+        >
+          <Box
+            w="72px"
+            h="72px"
+            borderRadius="full"
+            bg="whiteAlpha.200"
+            mx="auto"
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+            mb={4}
+          >
+            <Text fontSize="3xl" color="white">
+              {isSuccess ? "\u2713" : "\u2717"}
+            </Text>
+          </Box>
+          <Text fontSize="xl" fontWeight="800" color="white">
+            {isSuccess ? "Payment Successful!" : "Payment Failed"}
+          </Text>
+        </Box>
+
+        {/* Details */}
+        <VStack gap={3} p={6} align="stretch">
+          {isSuccess && amount !== undefined && (
+            <Box
+              bg="green.50"
+              borderRadius="xl"
+              p={4}
+              textAlign="center"
+              border="1px solid"
+              borderColor="green.100"
+            >
+              <Text fontSize="xs" color="gray.500" fontWeight="500">
+                Amount Paid
+              </Text>
+              <Text fontSize="2xl" fontWeight="800" color="green.700" mt={1}>
+                {"\u20B9"}
+                {(amount / 100).toLocaleString("en-IN")}
+              </Text>
+            </Box>
+          )}
+
+          {orderId && (
+            <Box bg="gray.50" borderRadius="lg" p={3} textAlign="center">
+              <Text fontSize="xs" color="gray.400">
+                Order ID
+              </Text>
+              <Text
+                fontSize="xs"
+                color="gray.600"
+                fontWeight="600"
+                fontFamily="mono"
+                mt={0.5}
+              >
+                {orderId}
+              </Text>
+            </Box>
+          )}
+
+          <Text
+            fontSize="sm"
+            color="gray.600"
+            textAlign="center"
+            lineHeight="tall"
+          >
+            {isSuccess
+              ? "Your order has been placed successfully. You\u2019ll receive a confirmation shortly."
+              : "Something went wrong with your payment. Please try again or contact support."}
+          </Text>
+
+          <Button
+            colorPalette={isSuccess ? "green" : "red"}
+            size="lg"
+            w="full"
+            onClick={onClose}
+            fontWeight="700"
+            mt={2}
+          >
+            {isSuccess ? "Continue Shopping" : "Try Again"}
+          </Button>
+        </VStack>
+      </Box>
+    </Box>
+  );
+};
+
+export default PaymentResultModal;

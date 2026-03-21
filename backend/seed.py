@@ -516,10 +516,27 @@ async def seed():
             brand_models_map[brand_name] = brand_vms
 
         # --- Products ---
+        category_image_map = {
+            "Crash Guard": "/static/products/crash_guard.png",
+            "Fog Lights": "/static/products/fog_lights.png",
+            "Top Box": "/static/products/top_box.png",
+            "Frame Slider": "/static/products/frame_slider.png",
+            "Handlebar": "/static/products/handlebar.png",
+            "Radiator Guard": "/static/products/radiator_guard.png",
+            # Reuse similar ones for other categories to avoid fallback gear icons
+            "Engine Guard": "/static/products/crash_guard.png",
+            "Pannier Box": "/static/products/top_box.png",
+            "Mounts": "/static/products/radiator_guard.png",
+            "Saddle Stay": "/static/products/crash_guard.png",
+            "Tail Tidy": "/static/products/frame_slider.png",
+            "Visor": "/static/products/radiator_guard.png",
+        }
+
         for prod_data in PRODUCTS:
-            # Add fallback image if not specified
-            prod_data.setdefault("image_url", FALLBACK_IMG)
-            prod_data.setdefault("thumbnail_url", FALLBACK_IMG)
+            # Map category image if available, else use fallback
+            cat_img = category_image_map.get(prod_data["category"], FALLBACK_IMG)
+            prod_data.setdefault("image_url", cat_img)
+            prod_data.setdefault("thumbnail_url", cat_img)
 
             product = Product(**prod_data)
             session.add(product)

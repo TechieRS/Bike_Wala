@@ -59,7 +59,13 @@ export const useUserStore = create<UserStore>()(
 
           if (!res.ok) {
             const err = await res.json();
-            throw new Error(err.detail || "Signup failed");
+            let message = "Signup failed";
+            if (typeof err.detail === "string") {
+              message = err.detail;
+            } else if (Array.isArray(err.detail)) {
+              message = err.detail.map((d: any) => d.msg).join(". ");
+            }
+            throw new Error(message);
           }
 
           const { token, user } = await res.json();
@@ -82,7 +88,13 @@ export const useUserStore = create<UserStore>()(
 
           if (!res.ok) {
             const err = await res.json();
-            throw new Error(err.detail || "Login failed");
+            let message = "Login failed";
+            if (typeof err.detail === "string") {
+              message = err.detail;
+            } else if (Array.isArray(err.detail)) {
+              message = err.detail.map((d: any) => d.msg).join(". ");
+            }
+            throw new Error(message);
           }
 
           const { token, user } = await res.json();

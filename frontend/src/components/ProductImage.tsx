@@ -12,7 +12,8 @@ interface ProductImageProps {
   height?: string;
 }
 
-const FALLBACK_URL = `${import.meta.env.VITE_API_URL?.replace("/api", "") || "http://localhost:8000"}/static/products/fallback.svg`;
+const BACKEND_URL = import.meta.env.VITE_API_URL?.replace("/api", "") || "http://localhost:8000";
+const FALLBACK_URL = `${BACKEND_URL}/static/products/fallback.svg`;
 
 const ProductImage: React.FC<ProductImageProps> = ({
   src,
@@ -21,6 +22,16 @@ const ProductImage: React.FC<ProductImageProps> = ({
 }) => {
   const [hasError, setHasError] = useState(false);
 
+  // Helper to ensure URL is absolute
+  const getFullImageUrl = (path: string | null | undefined) => {
+    if (!path) return FALLBACK_URL;
+    if (path.startsWith("http")) return path;
+    // Prepend backend URL for relative paths (e.g., /static/...)
+    return `${BACKEND_URL}${path.startsWith("/") ? "" : "/"}${path}`;
+  };
+
+  const imageUrl = getFullImageUrl(src);
+
   if (!src || hasError) {
     return (
       <Flex
@@ -28,8 +39,7 @@ const ProductImage: React.FC<ProductImageProps> = ({
         justify="center"
         h={height}
         bg="linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)"
-        direction="column"
-        gap={2}
+        overflow="hidden"
       >
         <Image
           src={FALLBACK_URL}
@@ -37,9 +47,6 @@ const ProductImage: React.FC<ProductImageProps> = ({
           w="100%"
           h="100%"
           objectFit="cover"
-          onError={() => {
-            // If even fallback fails, show text
-          }}
         />
       </Flex>
     );
@@ -47,13 +54,16 @@ const ProductImage: React.FC<ProductImageProps> = ({
 
   return (
     <Image
-      src={src}
+      src={imageUrl}
       alt={alt}
       w="100%"
       h={height}
       objectFit="cover"
       loading="lazy"
-      onError={() => setHasError(true)}
+      onError={() => {
+        console.error(`Failed to load product image: ${imageUrl}`);
+        setHasError(true);
+      }}
     />
   );
 };

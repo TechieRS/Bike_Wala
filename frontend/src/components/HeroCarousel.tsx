@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from "react";
-import { Box, Flex, Text, Container, HStack } from "@chakra-ui/react";
+import { Box, Flex, Text, Container, HStack, VStack, Image } from "@chakra-ui/react";
 import { motion, AnimatePresence } from "framer-motion";
 
 const MotionBox = motion.create(Box);
@@ -15,6 +15,7 @@ const SLIDES = [
     brand: "Royal Enfield",
     model: "Himalayan 450",
     tagline: "Adventure Awaits",
+    image: "/images/hero_re.png",
     bg: "linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)",
     accent: "#f97316",
   },
@@ -22,6 +23,7 @@ const SLIDES = [
     brand: "KTM",
     model: "Duke 390 Gen3",
     tagline: "Ready to Race",
+    image: "/images/hero_ktm.png",
     bg: "linear-gradient(135deg, #0f0f0f 0%, #1a1a1a 50%, #2d2d2d 100%)",
     accent: "#fb923c",
   },
@@ -29,6 +31,7 @@ const SLIDES = [
     brand: "Yamaha",
     model: "MT-15 V2",
     tagline: "The Dark Side of Japan",
+    image: "/images/hero_yamaha.png",
     bg: "linear-gradient(135deg, #0c1445 0%, #1a237e 50%, #283593 100%)",
     accent: "#60a5fa",
   },
@@ -36,6 +39,7 @@ const SLIDES = [
     brand: "Honda",
     model: "CB300F",
     tagline: "Born to Perform",
+    image: "/images/hero_honda.png",
     bg: "linear-gradient(135deg, #7f1d1d 0%, #991b1b 50%, #b91c1c 100%)",
     accent: "#fca5a5",
   },
@@ -43,6 +47,7 @@ const SLIDES = [
     brand: "Bajaj",
     model: "Pulsar NS400Z",
     tagline: "Power Redefined",
+    image: "/images/hero_bajaj.png",
     bg: "linear-gradient(135deg, #14532d 0%, #166534 50%, #15803d 100%)",
     accent: "#86efac",
   },
@@ -76,66 +81,109 @@ const HeroCarousel: React.FC = () => {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.5 }}
           bg={slide.bg}
-          py={{ base: 12, md: 20 }}
+          py={{ base: 12, md: 0 }}
+          h={{ base: "auto", md: "500px" }}
+          display="flex"
+          alignItems="center"
+          position="relative"
+          overflow="hidden"
         >
-          <Container maxW="container.xl">
+          <Container maxW="container.xl" position="relative" zIndex={2}>
             <Flex
-              direction="column"
-              align={{ base: "center", md: "flex-start" }}
-              textAlign={{ base: "center", md: "left" }}
+              direction={{ base: "column", md: "row" }}
+              align="center"
+              justify="space-between"
+              gap={8}
             >
-              <Text
-                fontSize="xs"
-                fontWeight="700"
-                color={slide.accent}
-                textTransform="uppercase"
-                letterSpacing="0.15em"
-                mb={2}
+              <VStack
+                align={{ base: "center", md: "flex-start" }}
+                textAlign={{ base: "center", md: "left" }}
+                gap={0}
+                maxW={{ base: "100%", md: "500px" }}
               >
-                {slide.brand}
-              </Text>
-              <Text
-                fontSize={{ base: "3xl", md: "5xl" }}
-                fontWeight="800"
-                color="white"
-                lineHeight={1.1}
-                mb={3}
+                <Text
+                  fontSize="xs"
+                  fontWeight="700"
+                  color={slide.accent}
+                  textTransform="uppercase"
+                  letterSpacing="0.15em"
+                  mb={2}
+                >
+                  {slide.brand}
+                </Text>
+                <Text
+                  fontSize={{ base: "3xl", md: "5xl" }}
+                  fontWeight="800"
+                  color="white"
+                  lineHeight={1.1}
+                  mb={3}
+                >
+                  {slide.model}
+                </Text>
+                <Text
+                  fontSize={{ base: "md", md: "lg" }}
+                  color="whiteAlpha.800"
+                  mb={6}
+                >
+                  {slide.tagline}
+                </Text>
+                <Flex
+                  as="button"
+                  bg={slide.accent}
+                  color={
+                    slide.accent === "#fca5a5" || slide.accent === "#86efac"
+                      ? "#1a1a2e"
+                      : "white"
+                  }
+                  px={8}
+                  py={4}
+                  borderRadius="full"
+                  fontWeight="800"
+                  fontSize="sm"
+                  cursor="pointer"
+                  _hover={{ opacity: 0.9, transform: "translateY(-2px)", boxShadow: "xl" }}
+                  transition="all 0.2s"
+                  onClick={() =>
+                    document
+                      .getElementById("vehicle-selector")
+                      ?.scrollIntoView({ behavior: "smooth" })
+                  }
+                >
+                  Shop Now
+                </Flex>
+              </VStack>
+
+              <MotionBox
+                initial={{ opacity: 0, x: 50, scale: 0.9 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                transition={{ duration: 0.6, delay: 0.2 }}
+                w={{ base: "280px", md: "550px" }}
+                h={{ base: "200px", md: "400px" }}
+                position="relative"
               >
-                {slide.model}
-              </Text>
-              <Text
-                fontSize={{ base: "md", md: "lg" }}
-                color="whiteAlpha.800"
-                mb={6}
-              >
-                {slide.tagline}
-              </Text>
-              <Flex
-                as="button"
-                bg={slide.accent}
-                color={
-                  slide.accent === "#fca5a5" || slide.accent === "#86efac"
-                    ? "#1a1a2e"
-                    : "white"
-                }
-                px={6}
-                py={3}
-                borderRadius="md"
-                fontWeight="700"
-                fontSize="sm"
-                cursor="pointer"
-                _hover={{ opacity: 0.9, transform: "translateY(-1px)" }}
-                transition="all 0.2s"
-                onClick={() =>
-                  document
-                    .getElementById("vehicle-selector")
-                    ?.scrollIntoView({ behavior: "smooth" })
-                }
-              >
-                Shop Now
-              </Flex>
+                <Image
+                  src={slide.image}
+                  alt={slide.model}
+                  w="100%"
+                  h="100%"
+                  objectFit="contain"
+                  filter="drop-shadow(0 20px 30px rgba(0,0,0,0.5))"
+                />
+              </MotionBox>
             </Flex>
           </Container>
+          
+          {/* Decorative background element */}
+          <Box
+            position="absolute"
+            top="-10%"
+            right="-5%"
+            w="40%"
+            h="120%"
+            bg="whiteAlpha.05"
+            transform="skewX(-15deg)"
+            zIndex={1}
+          />
         </MotionBox>
       </AnimatePresence>
 

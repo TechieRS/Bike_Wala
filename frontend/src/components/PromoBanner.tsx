@@ -4,7 +4,7 @@
  */
 
 import React from "react";
-import { Box, SimpleGrid, Text, Flex, Container } from "@chakra-ui/react";
+import { Box, SimpleGrid, Text, Flex, Container, Image } from "@chakra-ui/react";
 import { motion } from "framer-motion";
 
 const MotionBox = motion.create(Box);
@@ -17,11 +17,12 @@ interface BannerProps {
   accent: string;
 }
 
-const BANNERS: BannerProps[] = [
+const BANNERS: (BannerProps & { image: string })[] = [
   {
     title: "Bike Accessories",
     subtitle: "Guards, sliders, lights & more for every ride",
     cta: "Explore Collection",
+    image: "/images/promo_acc.png",
     bg: "linear-gradient(135deg, #1e3a5f 0%, #2d5a87 100%)",
     accent: "#60a5fa",
   },
@@ -29,6 +30,7 @@ const BANNERS: BannerProps[] = [
     title: "Luggage & Touring",
     subtitle: "Top boxes, panniers & saddle bags for long rides",
     cta: "Shop Luggage",
+    image: "/images/promo_tour.png",
     bg: "linear-gradient(135deg, #3c1810 0%, #6b2f1a 100%)",
     accent: "#f97316",
   },
@@ -53,7 +55,7 @@ const PromoBanner: React.FC = () => {
             _hover={{ transform: "scale(1.01)" }}
             style={{ transition: "transform 0.3s ease" }}
           >
-            <Flex direction="column" gap={3} position="relative" zIndex={1}>
+            <Flex direction="column" gap={3} position="relative" zIndex={2}>
               <Text
                 fontSize={{ base: "xl", md: "2xl" }}
                 fontWeight="800"
@@ -76,15 +78,35 @@ const PromoBanner: React.FC = () => {
                 {banner.cta} &rarr;
               </Text>
             </Flex>
-            {/* Decorative circle */}
+            {/* Promo Image */}
             <Box
               position="absolute"
               right="-20px"
               bottom="-20px"
-              w="140px"
-              h="140px"
+              w="180px"
+              h="180px"
+              opacity={0.8}
+              zIndex={1}
+            >
+              <Image
+                src={banner.image}
+                alt={banner.title}
+                w="100%"
+                h="100%"
+                objectFit="contain"
+                filter="drop-shadow(0 10px 20px rgba(0,0,0,0.3))"
+              />
+            </Box>
+            {/* Decorative circle */}
+            <Box
+              position="absolute"
+              right="-40px"
+              bottom="-40px"
+              w="220px"
+              h="220px"
               borderRadius="full"
               bg="whiteAlpha.100"
+              zIndex={0}
             />
           </MotionBox>
         ))}

@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from "react";
-import { Box, Container, Text, VStack, HStack, Input, Button, SimpleGrid } from "@chakra-ui/react";
+import { Box, Container, Text, VStack, HStack, Input, Button, SimpleGrid, Image, Flex } from "@chakra-ui/react";
 import SEOHead from "../components/SEOHead";
 import Breadcrumbs from "../components/Breadcrumbs";
 
@@ -35,15 +35,38 @@ const ContactPage: React.FC = () => {
       />
 
       <Box bg="white" minH="80vh">
-        <Box bg="linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)" py={10}>
-          <Container maxW="container.md">
-            <Text fontSize={{ base: "2xl", md: "3xl" }} fontWeight="800" color="white">
-              Contact Us
-            </Text>
-            <Text fontSize="sm" color="whiteAlpha.600" mt={1}>
-              We'd love to hear from you
-            </Text>
+        <Box bg="#1a1a2e" position="relative" overflow="hidden">
+          <Container maxW="container.md" py={12} position="relative" zIndex={2}>
+            <Flex direction={{ base: "column", md: "row" }} align="center" gap={8}>
+              <Box flex={1}>
+                <Text fontSize={{ base: "3xl", md: "4xl" }} fontWeight="800" color="white">
+                  Contact Us
+                </Text>
+                <Text fontSize="md" color="whiteAlpha.700" mt={2}>
+                  Have questions about our products or your order? We're here to help you get back on the road.
+                </Text>
+              </Box>
+              <Box w={{ base: "full", md: "300px" }} h="200px" borderRadius="xl" overflow="hidden" boxShadow="2xl">
+                <Image 
+                  src="/images/contact_hero.png" 
+                  alt="Contact Us" 
+                  w="100%" 
+                  h="100%" 
+                  objectFit="cover" 
+                />
+              </Box>
+            </Flex>
           </Container>
+          {/* Background Decorative Element */}
+          <Box 
+            position="absolute" 
+            top="0" 
+            right="0" 
+            w="40%" 
+            h="100%" 
+            bg="linear-gradient(270deg, rgba(249, 115, 22, 0.1) 0%, transparent 100%)" 
+            zIndex={1} 
+          />
         </Box>
 
         <Container maxW="container.lg" py={8}>

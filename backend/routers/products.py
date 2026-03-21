@@ -1,19 +1,24 @@
 """
 Product Routes
-Endpoints for fetching products filtered by vehicle compatibility
+Endpoints for fetching products filtered by vehicle compatibility,
+browsing all products, category listing, and product detail.
 """
 
-from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi import APIRouter, Depends, Query, HTTPException, Path
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
-from sqlalchemy import and_
+from sqlalchemy import and_, func
+from sqlalchemy.orm import selectinload
 
 from database import get_session
-from models import Product, ProductVehicleModel, VehicleModel, ProductRead
+from models import (
+    Product, ProductVehicleModel, VehicleModel, Brand,
+    ProductRead, ProductDetailRead, VehicleModelBrief, CategoryInfo,
+)
 
 router = APIRouter(prefix="/products", tags=["products"])
 
-# BUG FIX #30: Define allowed categories to prevent injection/invalid filters
+# Allowed categories for validation
 ALLOWED_CATEGORIES = {
     "Crash Guard",
     "Fog Lights",
@@ -28,6 +33,108 @@ ALLOWED_CATEGORIES = {
     "Pannier Box",
     "Saddle Stay",
 }
+
+# Category slug mapping
+CATEGORY_SLUG_MAP = {cat.lower().replace(" ", "-"): cat for cat in ALLOWED_CATEGORIES}
+
+
+@router.get("/categories", response_model=list[CategoryInfo])
+async def get_categories(session: AsyncSession = Depends(get_session)):
+    """Get all product categories with counts"""
+    result = await session.execute(
+        select(Product.category, func.count(Product.id).label("count"))
+        .where(Product.is_active == True)
+        .group_by(Product.category)
+        .order_by(Product.category)
+    )
+    rows = result.all()
+
+    categories = []
+    for name, count in rows:
+        slug = name.lower().replace(" ", "-")
+        categories.append(CategoryInfo(name=name, slug=slug, product_count=count))
+    return categories
+
+
+@router.get("/all", response_model=list[ProductRead])
+async def get_all_products(
+    category: str | None = Query(None, description="Filter by category name"),
+    sort: str = Query("name", description="Sort by: name, price_asc, price_desc, newest"),
+    page: int = Query(1, ge=1, description="Page number"),
+    limit: int = Query(20, ge=1, le=100, description="Items per page"),
+    session: AsyncSession = Depends(get_session),
+):
+    """Browse all active products with optional filtering and sorting"""
+    stmt = select(Product).where(Product.is_active == True)
+
+    # Category filter
+    if category:
+        # Try slug first, then exact name
+        resolved = CATEGORY_SLUG_MAP.get(category.lower().replace(" ", "-"), category)
+        stmt = stmt.where(Product.category == resolved)
+
+    # Sorting
+    if sort == "price_asc":
+        stmt = stmt.order_by(Product.price.asc())
+    elif sort == "price_desc":
+        stmt = stmt.order_by(Product.price.desc())
+    elif sort == "newest":
+        stmt = stmt.order_by(Product.created_at.desc())
+    else:
+        stmt = stmt.order_by(Product.name)
+
+    # Pagination
+    offset = (page - 1) * limit
+    stmt = stmt.offset(offset).limit(limit)
+
+    result = await session.execute(stmt)
+    products = result.scalars().all()
+    return products
+
+
+@router.get("/{product_id}", response_model=ProductDetailRead)
+async def get_product_detail(
+    product_id: int = Path(..., description="Product ID"),
+    session: AsyncSession = Depends(get_session),
+):
+    """Get full product detail with compatible vehicles"""
+    result = await session.execute(
+        select(Product)
+        .where(Product.id == product_id, Product.is_active == True)
+        .options(
+            selectinload(Product.vehicle_models).selectinload(VehicleModel.brand)
+        )
+    )
+    product = result.scalar_one_or_none()
+
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    # Build compatible vehicles list
+    compatible = []
+    for vm in product.vehicle_models:
+        compatible.append(VehicleModelBrief(
+            id=vm.id,
+            name=vm.name,
+            year=vm.year,
+            brand_name=vm.brand.name,
+        ))
+
+    return ProductDetailRead(
+        id=product.id,
+        product_id=product.product_id,
+        name=product.name,
+        description=product.description,
+        price=product.price,
+        quantity_in_stock=product.quantity_in_stock,
+        category=product.category,
+        image_url=product.image_url,
+        thumbnail_url=product.thumbnail_url,
+        sku=product.sku,
+        is_active=product.is_active,
+        created_at=product.created_at,
+        compatible_vehicles=compatible,
+    )
 
 
 @router.get("", response_model=list[ProductRead])
@@ -52,7 +159,6 @@ async def get_products(
         .order_by(Product.name)
     )
 
-    # BUG FIX #30: Validate category is in allowed list
     if category:
         if category not in ALLOWED_CATEGORIES:
             raise HTTPException(

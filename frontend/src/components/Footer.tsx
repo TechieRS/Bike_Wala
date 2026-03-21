@@ -13,6 +13,58 @@ import {
   HStack,
   Separator,
 } from "@chakra-ui/react";
+import { Link } from "react-router-dom";
+
+const PRODUCT_LINKS = [
+  { label: "All Products", to: "/category" },
+  { label: "Crash Guards", to: "/category/crash-guard" },
+  { label: "Fog Lights", to: "/category/fog-lights" },
+  { label: "Top Box", to: "/category/top-box" },
+  { label: "Engine Guard", to: "/category/engine-guard" },
+];
+
+const RESOURCE_LINKS = [
+  { label: "About Us", to: "/about" },
+  { label: "Contact Us", to: "/contact" },
+];
+
+const POLICY_LINKS = [
+  { label: "Privacy Policy", to: "/privacy-policy" },
+  { label: "Terms & Conditions", to: "/terms" },
+  { label: "Returns & Refunds", to: "/returns-policy" },
+  { label: "Shipping Policy", to: "/shipping-policy" },
+];
+
+const FooterLinkColumn: React.FC<{
+  title: string;
+  links: { label: string; to: string }[];
+}> = ({ title, links }) => (
+  <VStack align="start" gap={2}>
+    <Text
+      fontSize="sm"
+      fontWeight="700"
+      color="white"
+      mb={1}
+      textTransform="uppercase"
+      letterSpacing="0.05em"
+    >
+      {title}
+    </Text>
+    {links.map((link) => (
+      <Link key={link.label} to={link.to} style={{ textDecoration: "none" }}>
+        <Text
+          fontSize="sm"
+          color="whiteAlpha.600"
+          cursor="pointer"
+          _hover={{ color: "#f97316" }}
+          transition="color 0.2s"
+        >
+          {link.label}
+        </Text>
+      </Link>
+    ))}
+  </VStack>
+);
 
 const Footer: React.FC = () => {
   return (
@@ -21,12 +73,14 @@ const Footer: React.FC = () => {
         <SimpleGrid columns={{ base: 1, sm: 2, md: 4 }} gap={8} mb={8}>
           {/* About */}
           <VStack align="start" gap={3}>
-            <Text fontSize="xl" fontWeight="800" color="white">
-              Bike
-              <Text as="span" color="#f97316">
-                wala
+            <Link to="/" style={{ textDecoration: "none" }}>
+              <Text fontSize="xl" fontWeight="800" color="white">
+                Bike
+                <Text as="span" color="#f97316">
+                  wala
+                </Text>
               </Text>
-            </Text>
+            </Link>
             <Text fontSize="sm" color="whiteAlpha.700" lineHeight="1.7">
               India's trusted destination for genuine motorcycle accessories.
               Quality parts for every ride, backed by expert support.
@@ -55,96 +109,13 @@ const Footer: React.FC = () => {
           </VStack>
 
           {/* Products */}
-          <VStack align="start" gap={2}>
-            <Text
-              fontSize="sm"
-              fontWeight="700"
-              color="white"
-              mb={1}
-              textTransform="uppercase"
-              letterSpacing="0.05em"
-            >
-              Our Products
-            </Text>
-            {[
-              "Bikes",
-              "Bike Accessories",
-              "Luggage & Touring",
-              "Crash Guards",
-              "Fog Lights",
-            ].map((item) => (
-              <Text
-                key={item}
-                fontSize="sm"
-                color="whiteAlpha.600"
-                cursor="pointer"
-                _hover={{ color: "#f97316" }}
-                transition="color 0.2s"
-              >
-                {item}
-              </Text>
-            ))}
-          </VStack>
+          <FooterLinkColumn title="Our Products" links={PRODUCT_LINKS} />
 
           {/* Resources */}
-          <VStack align="start" gap={2}>
-            <Text
-              fontSize="sm"
-              fontWeight="700"
-              color="white"
-              mb={1}
-              textTransform="uppercase"
-              letterSpacing="0.05em"
-            >
-              Resources
-            </Text>
-            {["About Us", "Contact Us", "FAQs", "Blogs", "Dealer Locator"].map(
-              (item) => (
-                <Text
-                  key={item}
-                  fontSize="sm"
-                  color="whiteAlpha.600"
-                  cursor="pointer"
-                  _hover={{ color: "#f97316" }}
-                  transition="color 0.2s"
-                >
-                  {item}
-                </Text>
-              ),
-            )}
-          </VStack>
+          <FooterLinkColumn title="Resources" links={RESOURCE_LINKS} />
 
           {/* Policies */}
-          <VStack align="start" gap={2}>
-            <Text
-              fontSize="sm"
-              fontWeight="700"
-              color="white"
-              mb={1}
-              textTransform="uppercase"
-              letterSpacing="0.05em"
-            >
-              Policies
-            </Text>
-            {[
-              "Privacy Policy",
-              "Terms & Conditions",
-              "Returns & Refunds",
-              "Shipping Policy",
-              "Cancellation Policy",
-            ].map((item) => (
-              <Text
-                key={item}
-                fontSize="sm"
-                color="whiteAlpha.600"
-                cursor="pointer"
-                _hover={{ color: "#f97316" }}
-                transition="color 0.2s"
-              >
-                {item}
-              </Text>
-            ))}
-          </VStack>
+          <FooterLinkColumn title="Policies" links={POLICY_LINKS} />
         </SimpleGrid>
 
         <Separator borderColor="whiteAlpha.100" />

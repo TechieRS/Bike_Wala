@@ -22,61 +22,9 @@ export interface PaymentResult {
   amount?: number; // in paise
 }
 
-// BUG FIX #8: Define proper RazorpayOptions type instead of using `as any`
-interface RazorpayMethod {
-  method: "upi" | "card" | "netbanking" | "wallet";
-  flows?: string[];
-}
-
-interface RazorpayBlock {
-  name: string;
-  instruments: RazorpayMethod[];
-}
-
-interface RazorpayDisplay {
-  blocks: Record<string, RazorpayBlock>;
-  sequence: string[];
-  preferences?: Record<string, boolean>;
-}
-
-interface RazorpayConfig {
-  display: RazorpayDisplay;
-}
-
-interface RazorpayTheme {
-  color: string;
-}
-
-interface RazorpayModal {
-  ondismiss: () => void;
-}
-
-interface RazorpayOptions {
-  key: string;
-  amount: number;
-  currency: string;
-  name: string;
-  description: string;
-  order_id: string;
-  prefill: {
-    name: string;
-    email: string;
-    contact: string;
-    method: string;
-  };
-  config: RazorpayConfig;
-  theme: RazorpayTheme;
-  modal: RazorpayModal;
-  handler: (response: {
-    razorpay_order_id: string;
-    razorpay_payment_id: string;
-    razorpay_signature: string;
-  }) => void;
-}
-
 export const usePayment = () => {
   const [isProcessing, setIsProcessing] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
+  const [_isSyncing, setIsSyncing] = useState(false); // Internal state for cart sync
   const [paymentResult, setPaymentResult] = useState<PaymentResult | null>(
     null,
   );
@@ -86,84 +34,98 @@ export const usePayment = () => {
 
   const clearPaymentResult = useCallback(() => setPaymentResult(null), []);
 
-  const verifyPayment = async (
-    razorpay_order_id: string,
-    razorpay_payment_id: string,
-    razorpay_signature: string,
-  ) => {
-    const res = await fetch(`${API_BASE_URL}/payments/verify`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        razorpay_order_id,
-        razorpay_payment_id,
-        razorpay_signature,
-      }),
-    });
-    return res.ok;
-  };
+  // SECURITY FIX: Add authentication token to payment verification
+  const verifyPayment = useCallback(
+    async (
+      razorpay_order_id: string,
+      razorpay_payment_id: string,
+      razorpay_signature: string,
+    ) => {
+      if (!token) {
+        throw new Error("Authentication required for payment verification");
+      }
+      const res = await fetch(`${API_BASE_URL}/payments/verify`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,  // SECURITY: Include auth token
+        },
+        body: JSON.stringify({
+          razorpay_order_id,
+          razorpay_payment_id,
+          razorpay_signature,
+        }),
+      });
+      return res.ok;
+    },
+    [token],
+  );
 
   /** Sync local cart items to backend before checkout with AbortController for cleanup */
-  const syncCartToServer = async (abortSignal?: AbortSignal) => {
-    if (!token || items.length === 0) return;
+  const syncCartToServer = useCallback(
+    async (abortSignal?: AbortSignal) => {
+      if (!token || items.length === 0) return;
 
-    setIsSyncing(true);
-    try {
-      // Clear server cart first, then batch add all local items
-      const clearResponse = await fetch(`${API_BASE_URL}/cart`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-        signal: abortSignal,
-      });
+      setIsSyncing(true);
+      try {
+        // Clear server cart first, then batch add all local items
+        const clearResponse = await fetch(`${API_BASE_URL}/cart`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+          signal: abortSignal,
+        });
 
-      if (!clearResponse.ok) {
-        throw new Error(`Failed to clear server cart: ${clearResponse.statusText}`);
-      }
+        if (!clearResponse.ok) {
+          throw new Error(`Failed to clear server cart: ${clearResponse.statusText}`);
+        }
 
-      // Batch operations: use Promise.all for parallel requests
-      const syncResults = await Promise.all(
-        items.map((item) =>
-          fetch(`${API_BASE_URL}/cart`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-              product_id: item.id,
-              quantity: item.quantity,
+        // Batch operations: use Promise.all for parallel requests
+        const syncResults = await Promise.all(
+          items.map((item) =>
+            fetch(`${API_BASE_URL}/cart`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({
+                product_id: item.id,
+                quantity: item.quantity,
+              }),
+              signal: abortSignal,
+            }).then((res) => {
+              if (!res.ok) {
+                throw new Error(
+                  `Failed to sync cart item ${item.id}: ${res.statusText}`
+                );
+              }
+              return res;
             }),
-            signal: abortSignal,
-          }).then((res) => {
-            if (!res.ok) {
-              throw new Error(
-                `Failed to sync cart item ${item.id}: ${res.statusText}`
-              );
-            }
-            return res;
-          }),
-        ),
-      );
+          ),
+        );
 
-      // Verify all syncs succeeded
-      if (!syncResults.every((res) => res.ok)) {
-        throw new Error("Some cart items failed to sync");
-      }
-    } catch (error) {
-      // BUG FIX #20: Add specific error handling with categorization
-      if (error instanceof Error && error.name === "AbortError") {
-        console.warn("Cart sync was cancelled");
-      } else if (error instanceof Error) {
-        // Log specific error types for debugging
-        console.warn("Cart sync error:", error.message);
+        // Verify all syncs succeeded
+        if (!syncResults.every((res) => res.ok)) {
+          throw new Error("Some cart items failed to sync");
+        }
+      } catch (error) {
+        // Only log in development to avoid leaking info in production
+        if (import.meta.env.DEV) {
+          if (error instanceof Error && error.name === "AbortError") {
+            console.warn("Cart sync was cancelled");
+          } else if (error instanceof Error) {
+            console.warn("Cart sync error:", error.message);
+          } else {
+            console.warn("Cart sync failed with unknown error");
+          }
+        }
         // Continue with checkout even if sync fails - local cart is source of truth
-      } else {
-        console.warn("Cart sync failed with unknown error");
+      } finally {
+        setIsSyncing(false);
       }
-    } finally {
-      setIsSyncing(false);
-    }
-  };
+    },
+    [token, items],
+  );
 
   const handlePayment = useCallback(async () => {
     if (!user || !token) {
@@ -220,7 +182,8 @@ export const usePayment = () => {
       }
 
       // 3. Open Razorpay checkout with all payment methods
-      const options: RazorpayOptions = {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const options: any = {
         key: orderData.key_id,
         amount: orderData.amount,
         currency: orderData.currency,
@@ -293,12 +256,15 @@ export const usePayment = () => {
       });
       razorpayInstance.open();
     } catch (error) {
-      console.error("Payment error:", error);
+      // Only log errors in development mode
+      if (import.meta.env.DEV) {
+        console.error("Payment error:", error);
+      }
       setPaymentResult({ status: "failed" });
     } finally {
       setIsProcessing(false);
     }
-  }, [Razorpay, items, user, token, clearCart]);
+  }, [Razorpay, items, user, token, clearCart, syncCartToServer, verifyPayment]);
 
   return { handlePayment, isProcessing, paymentResult, clearPaymentResult };
 };

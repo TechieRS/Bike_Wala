@@ -47,6 +47,12 @@ class User(SQLModel, table=True):
     last_name: str = Field(max_length=100)
     password_hash: str = Field(max_length=255)
 
+    # Default shipping address
+    default_address: Optional[str] = Field(default=None, max_length=500)
+    default_pincode: Optional[str] = Field(default=None, max_length=20)
+    default_city: Optional[str] = Field(default=None, max_length=100)
+    default_state: Optional[str] = Field(default=None, max_length=100)
+
     # BUG FIX #10: Replace deprecated datetime.utcnow() with datetime.now(timezone.utc)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -311,6 +317,20 @@ class SignupRequest(SQLModel):
             raise ValueError("Invalid Indian phone number. Must be 10 digits starting with 6-9")
         return v
 
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        """Validate password strength"""
+        if len(v) < 8:
+            raise ValueError("Password must be at least 8 characters long")
+        if not re.search(r"[A-Z]", v):
+            raise ValueError("Password must contain at least one uppercase letter")
+        if not re.search(r"[a-z]", v):
+            raise ValueError("Password must contain at least one lowercase letter")
+        if not re.search(r"\d", v):
+            raise ValueError("Password must contain at least one digit")
+        return v
+
 
 class LoginRequest(SQLModel):
     """Request schema for user login"""
@@ -349,3 +369,133 @@ class PaymentVerifyRequest(SQLModel):
     razorpay_order_id: str
     razorpay_payment_id: str
     razorpay_signature: str
+
+
+# ============================================================================
+# PHASE 1: NEW SCHEMAS
+# ============================================================================
+
+class VehicleModelBrief(SQLModel):
+    """Compact vehicle model info for PDP compatibility list"""
+    id: int
+    name: str
+    year: int
+    brand_name: str
+
+
+class ProductDetailRead(SQLModel):
+    """Extended product schema for PDP with compatible vehicles"""
+    id: int
+    product_id: str
+    name: str
+    description: Optional[str] = None
+    price: float
+    quantity_in_stock: int
+    category: str
+    image_url: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    sku: str
+    is_active: bool
+    created_at: datetime
+    compatible_vehicles: List[VehicleModelBrief] = []
+
+
+class OrderItemRead(SQLModel):
+    """Order item with product info for order detail"""
+    id: int
+    product_id: int
+    product_name: str
+    product_image: Optional[str] = None
+    quantity: int
+    unit_price: float
+    total_price: float
+
+
+class PaymentRead(SQLModel):
+    """Payment summary for order detail"""
+    status: str
+    method: Optional[str] = None
+    razorpay_payment_id: Optional[str] = None
+    created_at: datetime
+
+
+class OrderRead(SQLModel):
+    """Order summary for list view"""
+    id: int
+    order_id: str
+    total_amount: float
+    status: str
+    item_count: int = 0
+    created_at: datetime
+
+
+class OrderDetailRead(SQLModel):
+    """Full order detail with items and payment"""
+    id: int
+    order_id: str
+    total_amount: float
+    tax_amount: float
+    shipping_amount: float
+    discount_amount: float
+    status: str
+    shipping_address: str
+    pincode: str
+    city: str
+    state: str
+    created_at: datetime
+    items: List[OrderItemRead] = []
+    payment: Optional[PaymentRead] = None
+
+
+class ProfileUpdate(SQLModel):
+    """Request: update user profile"""
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    phone: Optional[str] = None
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None:
+            phone_pattern = r"^[6-9]\d{9}$"
+            if not re.match(phone_pattern, v):
+                raise ValueError("Invalid Indian phone number. Must be 10 digits starting with 6-9")
+        return v
+
+
+class AddressUpdate(SQLModel):
+    """Request: update default shipping address"""
+    address: str = Field(max_length=500)
+    pincode: str = Field(max_length=20)
+    city: str = Field(max_length=100)
+    state: str = Field(max_length=100)
+
+    @field_validator("pincode")
+    @classmethod
+    def validate_pincode(cls, v: str) -> str:
+        if not re.match(r"^\d{6}$", v):
+            raise ValueError("Pincode must be exactly 6 digits")
+        return v
+
+
+class ProfileRead(SQLModel):
+    """Response: user profile with address"""
+    id: int
+    user_id: str
+    email: str
+    phone: str
+    first_name: str
+    last_name: str
+    default_address: Optional[str] = None
+    default_pincode: Optional[str] = None
+    default_city: Optional[str] = None
+    default_state: Optional[str] = None
+    created_at: datetime
+
+
+class CategoryInfo(SQLModel):
+    """Category with product count for SEO and navigation"""
+    name: str
+    slug: str
+    product_count: int
+

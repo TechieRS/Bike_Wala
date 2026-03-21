@@ -11,7 +11,7 @@ const API_BASE_URL =
 
 interface CartItem {
   id: number;
-  product_id: number;
+  product_id: string;  // UUID - matches Product.product_id
   name: string;
   price: number;
   image_url: string;
@@ -114,6 +114,8 @@ export const useCartStore = create<CartStore>()(
 
         updateQuantity: (productId, quantity) => {
           const { items } = get();
+          // SECURITY: Enforce quantity limits
+          const MAX_QUANTITY = 100;
           if (quantity <= 0) {
             const newItems = items.filter((i) => i.id !== productId);
             set(
@@ -124,8 +126,10 @@ export const useCartStore = create<CartStore>()(
             syncToServer("DELETE", `/${productId}`);
             return;
           }
+          // Cap quantity at maximum allowed
+          const safeQuantity = Math.min(quantity, MAX_QUANTITY);
           const newItems = items.map((item) =>
-            item.id === productId ? { ...item, quantity } : item,
+            item.id === productId ? { ...item, quantity: safeQuantity } : item,
           );
           set(
             { items: newItems, ...recalcTotals(newItems) },
@@ -135,7 +139,7 @@ export const useCartStore = create<CartStore>()(
 
           syncToServer("PUT", `/${productId}`, {
             product_id: productId,
-            quantity,
+            quantity: safeQuantity,
           });
         },
 
@@ -187,6 +191,7 @@ export const useCartStore = create<CartStore>()(
       }),
       { name: "bikewala-cart" },
     ),
-    { name: "CartStore" },
+    // Devtools config (only visible in browser devtools extension when enabled)
+    { name: "CartStore", enabled: import.meta.env.DEV },
   ),
 );

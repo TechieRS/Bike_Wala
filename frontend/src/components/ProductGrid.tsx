@@ -7,6 +7,7 @@
 import React from "react";
 import { SimpleGrid, Box, Text, VStack, Spinner } from "@chakra-ui/react";
 import { motion, AnimatePresence } from "framer-motion";
+import { Link } from "react-router-dom";
 import { useProductStore } from "../store/productStore";
 import ProductCard from "./ProductCard";
 
@@ -69,17 +70,19 @@ const ProductGrid: React.FC = () => {
         <AnimatePresence>
           {filteredProducts.map((product) => (
             <MotionBox key={product.id} variants={itemVariants}>
-              <ProductCard
-                id={product.id}
-                product_id={product.product_id}
-                name={product.name}
-                description={product.description}
-                price={product.price}
-                image_url={product.image_url}
-                thumbnail_url={product.thumbnail_url}
-                category={product.category}
-                sku={product.sku}
-              />
+              <Link to={`/product/${product.id}`} style={{ textDecoration: "none" }}>
+                <ProductCard
+                  id={product.id}
+                  product_id={product.product_id}
+                  name={product.name}
+                  description={product.description}
+                  price={product.price}
+                  image_url={product.image_url}
+                  thumbnail_url={product.thumbnail_url}
+                  category={product.category}
+                  sku={product.sku}
+                />
+              </Link>
             </MotionBox>
           ))}
         </AnimatePresence>
@@ -89,3 +92,4 @@ const ProductGrid: React.FC = () => {
 };
 
 export default ProductGrid;
+

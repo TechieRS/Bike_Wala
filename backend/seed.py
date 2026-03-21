@@ -1,5 +1,5 @@
 """
-Seed script — populates the database with sample brands, models, and products.
+Seed script — populates the database with sample brands, vehicle models, and products.
 Run: python seed.py
 """
 
@@ -10,24 +10,32 @@ from database import engine, async_session
 from models import Brand, VehicleModel, Product, ProductVehicleModel
 
 
+# ---------------------------------------------------------------------------
+# BRAND & VEHICLE DATA
+# ---------------------------------------------------------------------------
 SEED_DATA = {
     "Royal Enfield": {
+        "logo": "/static/brands/royal-enfield.svg",
         "models": [
             ("Himalayan 450", 2025),
             ("Classic 350", 2024),
             ("Hunter 350", 2024),
             ("Guerrilla 450", 2025),
+            ("Meteor 350", 2024),
         ],
     },
     "KTM": {
+        "logo": "/static/brands/ktm.svg",
         "models": [
             ("Duke 390 Gen3", 2025),
             ("Duke 200", 2024),
             ("Adventure 390", 2025),
             ("RC 390", 2024),
+            ("Duke 250", 2024),
         ],
     },
     "Yamaha": {
+        "logo": "/static/brands/yamaha.svg",
         "models": [
             ("MT-15 V2", 2024),
             ("R15 V4", 2024),
@@ -36,6 +44,7 @@ SEED_DATA = {
         ],
     },
     "Honda": {
+        "logo": "/static/brands/honda.svg",
         "models": [
             ("CB300F", 2024),
             ("Hornet 2.0", 2024),
@@ -44,164 +53,481 @@ SEED_DATA = {
         ],
     },
     "Bajaj": {
+        "logo": "/static/brands/bajaj.svg",
         "models": [
             ("Pulsar NS400Z", 2025),
             ("Pulsar NS200", 2024),
             ("Dominar 400", 2024),
+            ("Pulsar 220F", 2024),
         ],
     },
     "TVS": {
+        "logo": "/static/brands/tvs.svg",
         "models": [
             ("Apache RTR 310", 2025),
             ("Apache RR 310", 2024),
             ("Ronin 225", 2024),
+            ("Apache RTR 200", 2024),
         ],
     },
 }
 
+
+# ---------------------------------------------------------------------------
+# PRODUCTS — 48 products (4 per category)
+# All images use local fallback since external URLs break.
+# ---------------------------------------------------------------------------
+FALLBACK_IMG = "/static/products/fallback.svg"
+
 PRODUCTS = [
+    # --- Crash Guard (4) ---
     {
-        "name": "Premium Crash Guard - Stainless Steel",
-        "description": "Heavy-duty stainless steel crash guard with mounting hardware",
+        "name": "Premium Crash Guard — Stainless Steel",
+        "description": "Heavy-duty stainless steel crash guard with complete mounting hardware. Protects engine case and frame in a lowside or tip-over. Precision TIG-welded joints, mirror-polished finish.",
         "price": 3499,
         "category": "Crash Guard",
         "sku": "CG-SS-001",
-        "image_url": "https://m.media-amazon.com/images/I/61qJGRMsWJL._SL1100_.jpg",
-        "thumbnail_url": "https://m.media-amazon.com/images/I/61qJGRMsWJL._SL500_.jpg",
+        "quantity_in_stock": 45,
     },
     {
-        "name": "LED Fog Light Kit (Pair)",
-        "description": "40W CREE LED fog lights with wiring harness and switch",
+        "name": "Crash Guard — Matte Black Mild Steel",
+        "description": "Powder-coated mild steel crash guard with rubber buffer pads. Designed for everyday urban riding, easy bolt-on installation in under 20 minutes.",
+        "price": 2299,
+        "category": "Crash Guard",
+        "sku": "CG-MS-002",
+        "quantity_in_stock": 62,
+    },
+    {
+        "name": "Crash Guard with Slider — CNC Delrin",
+        "description": "Premium crash guard with replaceable CNC-machined Delrin slider pucks. Dual-tube design distributes impact across a wider area, minimizing frame damage.",
+        "price": 4999,
+        "category": "Crash Guard",
+        "sku": "CG-DL-003",
+        "quantity_in_stock": 18,
+    },
+    {
+        "name": "Adventure Crash Guard — Heavy Duty",
+        "description": "Triple-tube heavy-duty crash guard engineered for off-road and adventure touring. Includes upper and lower protection bars with skid plate mounting points.",
+        "price": 6499,
+        "category": "Crash Guard",
+        "sku": "CG-HD-004",
+        "quantity_in_stock": 12,
+    },
+
+    # --- Fog Lights (4) ---
+    {
+        "name": "LED Fog Light Kit (Pair) — 40W CREE",
+        "description": "40W CREE LED fog lights with wiring harness, handlebar switch, and universal clamps. 6000K pure white beam, IP67 waterproof, die-cast aluminum housing.",
         "price": 2799,
         "category": "Fog Lights",
         "sku": "FL-LED-001",
-        "image_url": "https://m.media-amazon.com/images/I/61Iy-U7DQAL._SL1100_.jpg",
-        "thumbnail_url": "https://m.media-amazon.com/images/I/61Iy-U7DQAL._SL500_.jpg",
+        "quantity_in_stock": 55,
     },
     {
-        "name": "Aluminum Top Box 45L",
-        "description": "Waterproof aluminum top box with universal mounting plate",
+        "name": "Mini Fog Lights — Yellow Lens (Pair)",
+        "description": "Compact 20W fog lights with amber yellow lens for superior visibility in rain and fog. 3-inch round housing, stainless steel mounting brackets included.",
+        "price": 1599,
+        "category": "Fog Lights",
+        "sku": "FL-YL-002",
+        "quantity_in_stock": 80,
+    },
+    {
+        "name": "Projector Fog Lights — Bi-LED (Pair)",
+        "description": "High/low beam bi-LED projector fog lights with razor-sharp cut-off line. 4500 lumens per light, built-in DRL ring, CNC aluminum body.",
+        "price": 4299,
+        "category": "Fog Lights",
+        "sku": "FL-BI-003",
+        "quantity_in_stock": 28,
+    },
+    {
+        "name": "Auxiliary Light Bar — 120W",
+        "description": "20-inch 120W combo beam light bar for extreme off-road visibility. Features 40 Osram LEDs, IP68 rated, includes universal handlebar and crash guard mounts.",
+        "price": 5999,
+        "category": "Fog Lights",
+        "sku": "FL-BAR-004",
+        "quantity_in_stock": 8,
+    },
+
+    # --- Top Box (4) ---
+    {
+        "name": "Aluminum Top Box 45L — Universal Mount",
+        "description": "Waterproof aluminum top box with quick-release universal mounting plate. Internal foam padding, reflective strips, and push-button lock system. Fits one full-face helmet.",
         "price": 8999,
         "category": "Top Box",
         "sku": "TB-AL-001",
-        "image_url": "https://m.media-amazon.com/images/I/71V4fYBUu6L._SL1500_.jpg",
-        "thumbnail_url": "https://m.media-amazon.com/images/I/71V4fYBUu6L._SL500_.jpg",
+        "quantity_in_stock": 22,
     },
     {
-        "name": "Frame Slider Kit - CNC Machined",
-        "description": "CNC machined Delrin frame sliders with titanium bolts",
+        "name": "Aluminum Top Box 36L — Compact",
+        "description": "Compact 36L aluminum top box ideal for daily commuters. Lightweight construction, rust-proof, integrated backrest pad. Holds a half-face helmet plus essentials.",
+        "price": 6499,
+        "category": "Top Box",
+        "sku": "TB-AL-002",
+        "quantity_in_stock": 30,
+    },
+    {
+        "name": "Aluminum Top Box 55L — Touring",
+        "description": "Extra-large 55L touring top box for long-distance riders. Dual-compartment design, internal elastic straps, LED brake light strip, premium lock with 2 keys.",
+        "price": 12499,
+        "category": "Top Box",
+        "sku": "TB-AL-003",
+        "quantity_in_stock": 10,
+    },
+    {
+        "name": "ABS Top Box 42L — Gloss Finish",
+        "description": "High-impact ABS plastic top box with gloss finish. UV-resistant, colour-matched to popular bike shades, universal mounting plate included.",
+        "price": 4999,
+        "category": "Top Box",
+        "sku": "TB-ABS-004",
+        "quantity_in_stock": 40,
+    },
+
+    # --- Frame Slider (4) ---
+    {
+        "name": "Frame Slider Kit — CNC Machined Delrin",
+        "description": "CNC machined ultra-high molecular weight Delrin frame sliders with Grade 5 titanium bolts. Absorbs and redistributes impact energy during slides.",
         "price": 1899,
         "category": "Frame Slider",
         "sku": "FS-CNC-001",
-        "image_url": "https://m.media-amazon.com/images/I/617jVHCVURL._SL1100_.jpg",
-        "thumbnail_url": "https://m.media-amazon.com/images/I/617jVHCVURL._SL500_.jpg",
+        "quantity_in_stock": 70,
     },
     {
-        "name": "Handle Bar Riser 25mm",
-        "description": "CNC aluminum handle bar riser for upright riding position",
+        "name": "Frame Slider — Carbon Fibre Tips",
+        "description": "Lightweight frame sliders with woven carbon fibre tips and aluminum core. Minimalist design that doesn't alter the bike's aesthetics.",
+        "price": 2499,
+        "category": "Frame Slider",
+        "sku": "FS-CF-002",
+        "quantity_in_stock": 35,
+    },
+    {
+        "name": "Frame Slider — Cut Style",
+        "description": "Cut-style frame sliders with ventilated design for heat dissipation. POM plastic puck with stainless steel mounting hardware.",
+        "price": 1299,
+        "category": "Frame Slider",
+        "sku": "FS-CT-003",
+        "quantity_in_stock": 90,
+    },
+    {
+        "name": "Frame Slider — Racing Edition",
+        "description": "Track-spec frame sliders with mushroom-head profile. Designed for knee-down lean angles, replaceable slider puck, anodized aluminum base.",
+        "price": 3299,
+        "category": "Frame Slider",
+        "sku": "FS-RC-004",
+        "quantity_in_stock": 15,
+    },
+
+    # --- Handlebar (4) ---
+    {
+        "name": "Handle Bar Riser 25mm — CNC Aluminum",
+        "description": "CNC aluminum handle bar riser kit for a more upright and comfortable riding position. Reduces wrist strain on long rides. Available in silver and black.",
         "price": 1299,
         "category": "Handlebar",
         "sku": "HB-RSR-001",
-        "image_url": "https://m.media-amazon.com/images/I/61bK-ruYh-L._SL1100_.jpg",
-        "thumbnail_url": "https://m.media-amazon.com/images/I/61bK-ruYh-L._SL500_.jpg",
+        "quantity_in_stock": 50,
     },
     {
-        "name": "Radiator Guard - Stainless Mesh",
-        "description": "Precision-cut stainless steel radiator guard",
+        "name": "Clip-On Handlebar Set — 7/8 inch",
+        "description": "Adjustable clip-on sport handlebars in 7/8 inch diameter. 6061-T6 aluminum, 10° angle adjustment, knurled grip area. Race-ready look and feel.",
+        "price": 2999,
+        "category": "Handlebar",
+        "sku": "HB-CL-002",
+        "quantity_in_stock": 20,
+    },
+    {
+        "name": "Handlebar End Weights — Anti-Vibration",
+        "description": "CNC aluminum bar-end weights with internal rubber dampener. Reduces handlebar vibration by up to 40% at highway speeds. Sold as a pair.",
+        "price": 799,
+        "category": "Handlebar",
+        "sku": "HB-BW-003",
+        "quantity_in_stock": 120,
+    },
+    {
+        "name": "Handlebar Guard — Knuckle Protector",
+        "description": "ABS plastic knuckle guards with aluminum reinforcement bar. Protects hands from wind, rain, and flying debris. Universal fitment with included adapters.",
+        "price": 1499,
+        "category": "Handlebar",
+        "sku": "HB-KG-004",
+        "quantity_in_stock": 65,
+    },
+
+    # --- Radiator Guard (4) ---
+    {
+        "name": "Radiator Guard — Stainless Mesh",
+        "description": "Precision laser-cut stainless steel radiator guard with hexagonal mesh pattern. Prevents stone chips while maintaining maximum airflow for optimal engine cooling.",
         "price": 999,
         "category": "Radiator Guard",
         "sku": "RG-SS-001",
-        "image_url": "https://m.media-amazon.com/images/I/71sMWbXJbbL._SL1500_.jpg",
-        "thumbnail_url": "https://m.media-amazon.com/images/I/71sMWbXJbbL._SL500_.jpg",
+        "quantity_in_stock": 85,
     },
     {
-        "name": "Mobile Mount with Charger",
-        "description": "Vibration-dampened phone mount with QC 3.0 USB charger",
+        "name": "Radiator Guard — Oil Cooler Combo",
+        "description": "Combined radiator and oil cooler guard in matching stainless steel design. Full-coverage protection with easy-access hinged panel for cleaning.",
+        "price": 1699,
+        "category": "Radiator Guard",
+        "sku": "RG-OC-002",
+        "quantity_in_stock": 40,
+    },
+    {
+        "name": "Radiator Guard — Black Coated Mesh",
+        "description": "Powder-coated black stainless steel radiator guard for a stealthy look. Corrosion-resistant, bolt-on installation, no drilling required.",
+        "price": 1299,
+        "category": "Radiator Guard",
+        "sku": "RG-BK-003",
+        "quantity_in_stock": 55,
+    },
+    {
+        "name": "Radiator Guard — Titanium Grade",
+        "description": "Premium titanium mesh radiator guard — ultra-lightweight and virtually indestructible. Hand-finished edges, includes stainless mounting brackets.",
+        "price": 2499,
+        "category": "Radiator Guard",
+        "sku": "RG-TI-004",
+        "quantity_in_stock": 6,
+    },
+
+    # --- Mounts (4) ---
+    {
+        "name": "Mobile Mount with QC 3.0 Charger",
+        "description": "Vibration-dampened phone mount with Qualcomm Quick Charge 3.0 USB port. Fits phones up to 6.7 inches, anti-shake spring arm, 360° rotation.",
         "price": 1499,
         "category": "Mounts",
         "sku": "MM-QC-001",
-        "image_url": "https://m.media-amazon.com/images/I/61utX1d6RnL._SL1500_.jpg",
-        "thumbnail_url": "https://m.media-amazon.com/images/I/61utX1d6RnL._SL500_.jpg",
+        "quantity_in_stock": 100,
     },
     {
-        "name": "Engine Guard / Skid Plate",
-        "description": "3mm thick aluminum engine bash plate",
+        "name": "GPS / Action Camera Mount",
+        "description": "Universal mounting arm for GPS, GoPro, or action cameras. Ball-joint head with 3-axis adjustment, anti-vibration rubber isolator.",
+        "price": 899,
+        "category": "Mounts",
+        "sku": "MM-GP-002",
+        "quantity_in_stock": 75,
+    },
+    {
+        "name": "Tank Bag Mount — Magnetic Ring",
+        "description": "Magnetic tank bag ring mount compatible with all major tank bag brands. Fits over the fuel cap, no adhesive or permanent modification needed.",
+        "price": 699,
+        "category": "Mounts",
+        "sku": "MM-TB-003",
+        "quantity_in_stock": 60,
+    },
+    {
+        "name": "Auxiliary Horn Mount Bracket",
+        "description": "CNC aluminum bracket for mounting auxiliary horns (Denali, Hella, Bosch). Includes stainless hardware and rubber vibration isolators.",
+        "price": 499,
+        "category": "Mounts",
+        "sku": "MM-HN-004",
+        "quantity_in_stock": 110,
+    },
+
+    # --- Engine Guard (4) ---
+    {
+        "name": "Engine Guard / Skid Plate — 3mm Aluminum",
+        "description": "3mm thick aluminum engine bash/skid plate. Shields the bottom of the engine from rocks, roots, and road debris. CNC-bent with drain hole access.",
         "price": 4299,
         "category": "Engine Guard",
         "sku": "EG-AL-001",
-        "image_url": "https://m.media-amazon.com/images/I/61wN6vJ4LhL._SL1100_.jpg",
-        "thumbnail_url": "https://m.media-amazon.com/images/I/61wN6vJ4LhL._SL500_.jpg",
+        "quantity_in_stock": 32,
     },
     {
-        "name": "Tail Tidy / Fender Eliminator",
-        "description": "Stainless steel tail tidy with LED number plate light",
+        "name": "Engine Guard — Full Coverage Steel",
+        "description": "Full-coverage mild steel engine guard extending from frame rails to sump. Heavy-duty construction for serious off-road abuse, 4mm thick.",
+        "price": 5499,
+        "category": "Engine Guard",
+        "sku": "EG-ST-002",
+        "quantity_in_stock": 18,
+    },
+    {
+        "name": "Engine Guard — HDPE Off-Road",
+        "description": "High-density polyethylene (HDPE) engine guard — lightweight yet incredibly impact-resistant. Self-healing material, won't dent or crack.",
+        "price": 3499,
+        "category": "Engine Guard",
+        "sku": "EG-HDPE-003",
+        "quantity_in_stock": 25,
+    },
+    {
+        "name": "Sump Guard — Compact Urban",
+        "description": "Compact aluminum sump guard for urban riders. Protects the oil sump from speed breakers and potholes. Clean mounting, no frame modification.",
+        "price": 2299,
+        "category": "Engine Guard",
+        "sku": "EG-UR-004",
+        "quantity_in_stock": 48,
+    },
+
+    # --- Tail Tidy (4) ---
+    {
+        "name": "Tail Tidy / Fender Eliminator — SS",
+        "description": "Stainless steel tail tidy kit with integrated LED number plate light. Cleans up the rear profile drastically. Compatible with OEM indicators.",
         "price": 899,
         "category": "Tail Tidy",
         "sku": "TT-SS-001",
-        "image_url": "https://m.media-amazon.com/images/I/51YN3tyXMhL._SL1100_.jpg",
-        "thumbnail_url": "https://m.media-amazon.com/images/I/51YN3tyXMhL._SL500_.jpg",
+        "quantity_in_stock": 90,
     },
     {
-        "name": "Touring Windshield - Adjustable",
-        "description": "Smoked acrylic adjustable touring windshield",
+        "name": "Tail Tidy — CNC Aluminum",
+        "description": "Precision CNC-machined aluminum tail tidy with LED turn signal relocator. Adjustable angle bracket for custom number plate positioning.",
+        "price": 1499,
+        "category": "Tail Tidy",
+        "sku": "TT-CNC-002",
+        "quantity_in_stock": 55,
+    },
+    {
+        "name": "Tail Tidy — Carbon Fibre",
+        "description": "Lightweight carbon fibre tail tidy with integrated LED strip. 3K twill-weave finish, UV-clear coated. Weighs 40% less than steel alternatives.",
+        "price": 2299,
+        "category": "Tail Tidy",
+        "sku": "TT-CF-003",
+        "quantity_in_stock": 15,
+    },
+    {
+        "name": "Micro Tail Tidy — Minimal Design",
+        "description": "Ultra-compact micro tail tidy for the cleanest possible rear look. Laser-cut bracket, micro LED number plate light, brake light compatible.",
+        "price": 699,
+        "category": "Tail Tidy",
+        "sku": "TT-MC-004",
+        "quantity_in_stock": 70,
+    },
+
+    # --- Visor (4) ---
+    {
+        "name": "Touring Windshield — Adjustable",
+        "description": "Smoked acrylic adjustable touring windshield with tool-free height adjustment. Reduces wind buffeting and rider fatigue on highway rides.",
         "price": 2499,
         "category": "Visor",
         "sku": "WS-ADJ-001",
-        "image_url": "https://m.media-amazon.com/images/I/51-X3LY4FwL._SL1100_.jpg",
-        "thumbnail_url": "https://m.media-amazon.com/images/I/51-X3LY4FwL._SL500_.jpg",
+        "quantity_in_stock": 38,
     },
     {
-        "name": "Pannier Box Set 36L (Pair)",
-        "description": "Matched pair of waterproof aluminum pannier boxes",
+        "name": "Touring Windshield — Clear Tall",
+        "description": "Extra-tall clear windshield for maximum wind protection. Impact-resistant polycarbonate, includes adjustable mounting hardware.",
+        "price": 1999,
+        "category": "Visor",
+        "sku": "WS-CLR-002",
+        "quantity_in_stock": 42,
+    },
+    {
+        "name": "Sport Visor — Tinted Flyscreen",
+        "description": "Compact tinted flyscreen/sport visor for street and naked bikes. Aerodynamic profile, reduces helmet lift at speed, easy bolt-on install.",
+        "price": 1299,
+        "category": "Visor",
+        "sku": "WS-FLY-003",
+        "quantity_in_stock": 60,
+    },
+    {
+        "name": "Windshield Extension — Clip-On",
+        "description": "Universal clip-on windshield extension that adds 8 inches of coverage. Adjustable angle, fits over any existing windshield up to 6mm thick.",
+        "price": 799,
+        "category": "Visor",
+        "sku": "WS-EXT-004",
+        "quantity_in_stock": 95,
+    },
+
+    # --- Pannier Box (4) ---
+    {
+        "name": "Pannier Box Set 36L (Pair) — Aluminum",
+        "description": "Matched pair of 36L waterproof aluminum pannier boxes with quick-release locking system. Internal dividers, reflective rear panels, dual key set.",
         "price": 14999,
         "category": "Pannier Box",
         "sku": "PB-AL-001",
-        "image_url": "https://m.media-amazon.com/images/I/71laSbgYXAL._SL1500_.jpg",
-        "thumbnail_url": "https://m.media-amazon.com/images/I/71laSbgYXAL._SL500_.jpg",
+        "quantity_in_stock": 14,
     },
     {
+        "name": "Pannier Box Set 28L (Pair) — Compact",
+        "description": "Compact 28L aluminum side cases perfect for daily commuters who need extra storage. Slim profile doesn't add excessive width.",
+        "price": 11499,
+        "category": "Pannier Box",
+        "sku": "PB-AL-002",
+        "quantity_in_stock": 20,
+    },
+    {
+        "name": "Pannier Mounting Rails — Universal",
+        "description": "Heavy-duty pannier mounting rails designed for universal pannier compatibility. Stainless steel construction with plastic end caps.",
+        "price": 3999,
+        "category": "Pannier Box",
+        "sku": "PB-RAIL-003",
+        "quantity_in_stock": 30,
+    },
+    {
+        "name": "Soft Pannier Set (Pair) — 25L Textile",
+        "description": "Semi-rigid textile pannier bags with waterproof inner lining. Roll-top closure, hi-viz rain covers included, quick-clip mounting system.",
+        "price": 5999,
+        "category": "Pannier Box",
+        "sku": "PB-TX-004",
+        "quantity_in_stock": 50,
+    },
+
+    # --- Saddle Stay (4) ---
+    {
         "name": "Saddle Stay with Jerry Can Mount",
-        "description": "Heavy-duty saddle stay with rotopax jerry can mount",
+        "description": "Heavy-duty saddle stay with integrated rotopax jerry can mount. Supports up to 15 kg per side, powder-coated finish, stainless hardware.",
         "price": 3999,
         "category": "Saddle Stay",
         "sku": "SS-JC-001",
-        "image_url": "https://m.media-amazon.com/images/I/71EHnrq6OxL._SL1500_.jpg",
-        "thumbnail_url": "https://m.media-amazon.com/images/I/71EHnrq6OxL._SL500_.jpg",
+        "quantity_in_stock": 22,
+    },
+    {
+        "name": "Saddle Stay — Tubular Steel",
+        "description": "Simple tubular steel saddle stay for mounting saddle bags or soft luggage. Clean design, minimal visual footprint when bags are removed.",
+        "price": 1999,
+        "category": "Saddle Stay",
+        "sku": "SS-TB-002",
+        "quantity_in_stock": 45,
+    },
+    {
+        "name": "Saddle Stay — Quick Detach System",
+        "description": "Quick-detach saddle stay with tool-free removal in under 30 seconds. Ideal for riders who switch between daily and touring setups.",
+        "price": 4999,
+        "category": "Saddle Stay",
+        "sku": "SS-QD-003",
+        "quantity_in_stock": 10,
+    },
+    {
+        "name": "Saddle Stay with Pannier Rails",
+        "description": "Saddle stay with integrated pannier mounting rails for aluminum side cases. Supports GIVI, SW-Motech, and other major pannier systems.",
+        "price": 5499,
+        "category": "Saddle Stay",
+        "sku": "SS-PR-004",
+        "quantity_in_stock": 16,
     },
 ]
 
 
 async def seed():
+    """Drop all tables, recreate them, and populate with seed data."""
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.drop_all)
         await conn.run_sync(SQLModel.metadata.create_all)
 
     async with async_session() as session:
-        # Create brands and models
+        # --- Brands & Vehicle Models ---
         all_vehicle_models = []
+        brand_models_map: dict[str, list] = {}  # brand_name → list of VehicleModel objects
+
         for brand_name, data in SEED_DATA.items():
-            brand = Brand(name=brand_name)
+            brand = Brand(name=brand_name, logo_url=data.get("logo"))
             session.add(brand)
             await session.flush()
 
+            brand_vms = []
             for model_name, year in data["models"]:
                 vm = VehicleModel(name=model_name, year=year, brand_id=brand.id)
                 session.add(vm)
                 await session.flush()
                 all_vehicle_models.append(vm)
+                brand_vms.append(vm)
+            brand_models_map[brand_name] = brand_vms
 
-        # Create products and link to random vehicle models
-        for i, prod_data in enumerate(PRODUCTS):
-            product = Product(**prod_data, quantity_in_stock=50)
+        # --- Products ---
+        for prod_data in PRODUCTS:
+            # Add fallback image if not specified
+            prod_data.setdefault("image_url", FALLBACK_IMG)
+            prod_data.setdefault("thumbnail_url", FALLBACK_IMG)
+
+            product = Product(**prod_data)
             session.add(product)
             await session.flush()
 
-            # BUG FIX #21: Replace magic number with random.randint() call
-            # Link each product to several vehicle models (~66% compatibility)
-            for j, vm in enumerate(all_vehicle_models):
-                # Use random.randint(1, 3) to determine compatibility
-                # 2/3 chance of compatibility (more explicit than modulo operation)
-                if random.randint(1, 3) != 1:
+            # Link to ~60% of vehicle models with some randomness
+            for vm in all_vehicle_models:
+                if random.random() < 0.6:
                     link = ProductVehicleModel(
                         product_id=product.id,
                         vehicle_model_id=vm.id,
@@ -209,7 +535,13 @@ async def seed():
                     session.add(link)
 
         await session.commit()
-        print(f"Seeded {len(SEED_DATA)} brands, {len(all_vehicle_models)} models, {len(PRODUCTS)} products")
+
+        print(
+            f"✅ Seeded {len(SEED_DATA)} brands, "
+            f"{len(all_vehicle_models)} vehicle models, "
+            f"{len(PRODUCTS)} products"
+        )
+        print(f"   Categories: {len(set(p['category'] for p in PRODUCTS))}")
 
 
 if __name__ == "__main__":

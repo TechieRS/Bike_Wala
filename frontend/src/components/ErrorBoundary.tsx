@@ -38,7 +38,13 @@ class ErrorBoundary extends React.Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <Box minH="100vh" bg="gray.50" display="flex" alignItems="center" justifyContent="center">
+        <Box
+          minH="100vh"
+          bg="gray.50"
+          display="flex"
+          alignItems="center"
+          justifyContent="center"
+        >
           <Container maxW="md">
             <VStack gap={6} align="center" textAlign="center">
               <Box>
@@ -49,11 +55,23 @@ class ErrorBoundary extends React.Component<Props, State> {
                   Something went wrong
                 </Text>
                 <Text fontSize="sm" color="gray.600" mb={4}>
-                  We encountered an unexpected error. Please try refreshing the page or going back home.
+                  We encountered an unexpected error. Please try refreshing the
+                  page or going back home.
                 </Text>
-                {process.env.NODE_ENV === "development" && this.state.error && (
-                  <Box bg="red.50" p={4} borderRadius="md" mt={4} textAlign="left">
-                    <Text fontSize="xs" fontFamily="mono" color="red.800" whiteSpace="pre-wrap">
+                {import.meta.env.DEV && this.state.error && (
+                  <Box
+                    bg="red.50"
+                    p={4}
+                    borderRadius="md"
+                    mt={4}
+                    textAlign="left"
+                  >
+                    <Text
+                      fontSize="xs"
+                      fontFamily="mono"
+                      color="red.800"
+                      whiteSpace="pre-wrap"
+                    >
                       {this.state.error.message}
                     </Text>
                   </Box>

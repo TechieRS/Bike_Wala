@@ -8,6 +8,7 @@ Server-side price validation (never trusts client amount).
 import hashlib
 import hmac
 import json
+import os
 import uuid
 import logging
 
@@ -44,6 +45,13 @@ _is_demo_mode = (
     or not settings.RAZORPAY_KEY_SECRET
     or "xxxx" in settings.RAZORPAY_KEY_SECRET
 )
+
+# CRITICAL: Block demo mode in production
+if _is_demo_mode and os.getenv("ENVIRONMENT") == "production":
+    raise RuntimeError(
+        "FATAL: Demo mode cannot be enabled in production. "
+        "Configure valid RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET."
+    )
 
 if not _is_demo_mode:
     razorpay_client = razorpay.Client(
@@ -142,7 +150,7 @@ async def create_razorpay_order(
     session.add(order)
     await session.flush()
 
-    # 5. Create OrderItem records from cart
+    # 5. Create OrderItem records from cart AND decrement stock
     for item in cart_items:
         order_item = OrderItem(
             order_id=order.id,
@@ -152,6 +160,9 @@ async def create_razorpay_order(
             total_price=item.product.price * item.quantity,
         )
         session.add(order_item)
+
+        # CRITICAL FIX: Decrement stock when order is created
+        item.product.quantity_in_stock -= item.quantity
 
     # 6. Create Payment record
     payment = Payment(
@@ -228,6 +239,11 @@ async def razorpay_webhook(
         payment = result.scalar_one_or_none()
 
         if payment:
+            # IDEMPOTENCY CHECK: Skip if already processed
+            if payment.status == PaymentStatus.SUCCESS:
+                logger.info(f"Webhook already processed for order: {razorpay_order_id}")
+                return {"status": "ok", "already_processed": True}
+
             payment.razorpay_payment_id = razorpay_payment_id
             payment.status = PaymentStatus.SUCCESS
             payment.method = payment_entity.get("method")
@@ -253,18 +269,29 @@ async def razorpay_webhook(
 @router.post("/verify")
 async def verify_payment(
     payload: PaymentVerifyRequest,
+    user: User = Depends(get_current_user),  # SECURITY FIX: Require authentication
     session: AsyncSession = Depends(get_session),
 ):
     """Verify Razorpay payment signature after client-side checkout."""
-    # Find the payment record first
+    # Find the payment record with order for user validation
     result = await session.execute(
-        select(Payment).where(
-            Payment.razorpay_order_id == payload.razorpay_order_id
-        )
+        select(Payment)
+        .where(Payment.razorpay_order_id == payload.razorpay_order_id)
+        .options(selectinload(Payment.order))
     )
     payment = result.scalar_one_or_none()
     if not payment:
         raise HTTPException(status_code=404, detail="Payment record not found")
+
+    # SECURITY: Verify the payment belongs to the authenticated user
+    if payment.order and payment.order.user_id != user.id:
+        logger.warning(f"User {user.id} attempted to verify payment for user {payment.order.user_id}")
+        raise HTTPException(status_code=403, detail="Not authorized to verify this payment")
+
+    # IDEMPOTENCY: If already verified, return success without re-processing
+    if payment.status == PaymentStatus.SUCCESS:
+        logger.info(f"Payment already verified for order: {payload.razorpay_order_id}")
+        return {"verified": True, "already_verified": True}
 
     # Demo mode: auto-verify
     if _is_demo_mode:

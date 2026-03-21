@@ -4,7 +4,7 @@
  * Dark theme with orange accent
  */
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import {
   Box,
   Flex,
@@ -14,84 +14,45 @@ import {
   Container,
   Input,
 } from "@chakra-ui/react";
+import { Link, useNavigate } from "react-router-dom";
 import { useCartStore } from "../store/cartStore";
 import { useUserStore } from "../store/userStore";
-import { useProductStore } from "../store/productStore";
 import AuthModal from "./AuthModal";
 import CartDrawer from "./CartDrawer";
 
 const CATEGORIES = [
-  { label: "BIKES", href: "#vehicle-selector" },
-  { label: "BIKE ACCESSORIES", href: "#products-section" },
-  { label: "LUGGAGE & TOURING", href: "#products-section" },
+  { label: "ALL PRODUCTS", to: "/category" },
+  { label: "CRASH GUARDS", to: "/category/crash-guard" },
+  { label: "FOG LIGHTS", to: "/category/fog-lights" },
+  { label: "TOP BOX", to: "/category/top-box" },
+  { label: "ENGINE GUARD", to: "/category/engine-guard" },
 ];
 
 const Navbar: React.FC = () => {
+  const navigate = useNavigate();
   const totalItems = useCartStore((state) => state.totalItems);
   const { clearCart } = useCartStore();
   const { user, logout: storeLogout } = useUserStore();
   const [authOpen, setAuthOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
   const handleLogout = () => {
     storeLogout();
     clearCart();
+    navigate("/");
   };
 
-  // BUG FIX #20: Extract error handling with specific error info
   const handleSearch = useCallback(() => {
     if (!searchQuery.trim()) return;
-    // Scroll to products section
-    document
-      .getElementById("products-section")
-      ?.scrollIntoView({ behavior: "smooth" });
-    // Filter products by search query
-    const query = searchQuery.toLowerCase();
-
-    // BUG FIX #18: Move getState() inside useEffect/callback instead of component render
-    try {
-      const { products: allProducts } = useProductStore.getState();
-      const filtered = allProducts.filter(
-        (p) =>
-          p.name.toLowerCase().includes(query) ||
-          p.category.toLowerCase().includes(query) ||
-          (p.description && p.description.toLowerCase().includes(query)),
-      );
-      useProductStore.setState({
-        filteredProducts: filtered,
-        selectedCategory: "All",
-      });
-      // Clear search input after search
-      setSearchQuery("");
-    } catch (error) {
-      console.error("Search error:", error);
-    }
-  }, [searchQuery]);
+    // Navigate to category page with search query
+    navigate(`/category?q=${encodeURIComponent(searchQuery.trim())}`);
+    setSearchQuery("");
+  }, [searchQuery, navigate]);
 
   const handleSearchKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") handleSearch();
   };
-
-  // BUG FIX #31: Memoize category click handler with useCallback
-  const handleCategoryClick = useCallback((label: string, href: string) => {
-    // Scroll to the target section
-    const targetId = href.replace("#", "");
-    document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth" });
-
-    // Filter products by category if applicable
-    try {
-      const { filterByCategory } = useProductStore.getState();
-      if (label === "LUGGAGE & TOURING") {
-        filterByCategory("Top Box");
-      } else if (label === "BIKE ACCESSORIES") {
-        filterByCategory("All");
-      }
-    } catch (error) {
-      console.error("Category filter error:", error);
-    }
-  }, []);
 
   return (
     <Box as="header" position="sticky" top={0} zIndex={1000}>
@@ -100,9 +61,11 @@ const Navbar: React.FC = () => {
         <Container maxW="container.xl">
           <Flex justify="space-between" align="center">
             <HStack gap={4}>
-              <Text fontSize="xs" color="whiteAlpha.700">
-                support@bikewala.in
-              </Text>
+              <Link to="/contact" style={{ textDecoration: "none" }}>
+                <Text fontSize="xs" color="whiteAlpha.700" _hover={{ color: "white" }}>
+                  support@bikewala.in
+                </Text>
+              </Link>
               <Text
                 fontSize="xs"
                 color="whiteAlpha.700"
@@ -112,22 +75,26 @@ const Navbar: React.FC = () => {
               </Text>
             </HStack>
             <HStack gap={4}>
-              <Text
-                fontSize="xs"
-                color="whiteAlpha.700"
-                cursor="pointer"
-                _hover={{ color: "white" }}
-              >
-                Track Order
-              </Text>
-              <Text
-                fontSize="xs"
-                color="whiteAlpha.700"
-                cursor="pointer"
-                _hover={{ color: "white" }}
-              >
-                Wishlist
-              </Text>
+              <Link to="/account/orders" style={{ textDecoration: "none" }}>
+                <Text
+                  fontSize="xs"
+                  color="whiteAlpha.700"
+                  cursor="pointer"
+                  _hover={{ color: "white" }}
+                >
+                  Track Order
+                </Text>
+              </Link>
+              <Link to="/about" style={{ textDecoration: "none" }}>
+                <Text
+                  fontSize="xs"
+                  color="whiteAlpha.700"
+                  cursor="pointer"
+                  _hover={{ color: "white" }}
+                >
+                  About Us
+                </Text>
+              </Link>
             </HStack>
           </Flex>
         </Container>
@@ -138,19 +105,21 @@ const Navbar: React.FC = () => {
         <Container maxW="container.xl">
           <Flex align="center" justify="space-between" gap={6}>
             {/* Logo */}
-            <Text
-              fontSize="2xl"
-              fontWeight="800"
-              color="white"
-              letterSpacing="-0.03em"
-              flexShrink={0}
-              cursor="pointer"
-            >
-              Bike
-              <Text as="span" color="#f97316">
-                wala
+            <Link to="/" style={{ textDecoration: "none" }}>
+              <Text
+                fontSize="2xl"
+                fontWeight="800"
+                color="white"
+                letterSpacing="-0.03em"
+                flexShrink={0}
+                cursor="pointer"
+              >
+                Bike
+                <Text as="span" color="#f97316">
+                  wala
+                </Text>
               </Text>
-            </Text>
+            </Link>
 
             {/* Search Bar */}
             <Box flex={1} maxW="520px" display={{ base: "none", md: "block" }}>
@@ -194,14 +163,17 @@ const Navbar: React.FC = () => {
             <HStack gap={5} flexShrink={0}>
               {user ? (
                 <HStack gap={3}>
-                  <Text
-                    fontSize="xs"
-                    color="#f97316"
-                    fontWeight="600"
-                    cursor="pointer"
-                  >
-                    {user.first_name}
-                  </Text>
+                  <Link to="/account" style={{ textDecoration: "none" }}>
+                    <Text
+                      fontSize="xs"
+                      color="#f97316"
+                      fontWeight="600"
+                      cursor="pointer"
+                      _hover={{ textDecoration: "underline" }}
+                    >
+                      {user.first_name}
+                    </Text>
+                  </Link>
                   <Text
                     fontSize="xs"
                     color="whiteAlpha.700"
@@ -259,26 +231,24 @@ const Navbar: React.FC = () => {
         <Container maxW="container.xl">
           <Flex gap={0}>
             {CATEGORIES.map((cat) => (
-              <Box
-                key={cat.label}
-                px={5}
-                py={3}
-                cursor="pointer"
-                onMouseEnter={() => setActiveCategory(cat.label)}
-                onMouseLeave={() => setActiveCategory(null)}
-                onClick={() => handleCategoryClick(cat.label, cat.href)}
-                bg={activeCategory === cat.label ? "#f97316" : "transparent"}
-                transition="background 0.2s"
-              >
-                <Text
-                  fontSize="xs"
-                  fontWeight="700"
-                  color="white"
-                  letterSpacing="0.05em"
+              <Link key={cat.label} to={cat.to} style={{ textDecoration: "none" }}>
+                <Box
+                  px={5}
+                  py={3}
+                  cursor="pointer"
+                  _hover={{ bg: "#f97316" }}
+                  transition="background 0.2s"
                 >
-                  {cat.label}
-                </Text>
-              </Box>
+                  <Text
+                    fontSize="xs"
+                    fontWeight="700"
+                    color="white"
+                    letterSpacing="0.05em"
+                  >
+                    {cat.label}
+                  </Text>
+                </Box>
+              </Link>
             ))}
           </Flex>
         </Container>

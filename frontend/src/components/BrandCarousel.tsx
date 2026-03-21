@@ -34,8 +34,8 @@ const BrandCarousel: React.FC = () => {
       (b) => b.name.toLowerCase() === brandName.toLowerCase(),
     );
     if (brand) {
-      setBrand(String(brand.id));
-      await loadVehicleModels(String(brand.id));
+      setBrand(brand.id);
+      await loadVehicleModels(brand.id);
       document
         .getElementById("vehicle-selector")
         ?.scrollIntoView({ behavior: "smooth" });

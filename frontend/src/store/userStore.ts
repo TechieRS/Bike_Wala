@@ -109,6 +109,7 @@ export const useUserStore = create<UserStore>()(
       }),
       { name: "bikewala-user" },
     ),
-    { name: "UserStore" },
+    // Devtools config (only visible in browser devtools extension when enabled)
+    { name: "UserStore", enabled: import.meta.env.DEV },
   ),
 );

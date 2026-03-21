@@ -82,11 +82,20 @@ const CheckoutDialog: React.FC = () => {
 
   const onSubmit = async () => {
     if (!isFormValidated) return;
-    updateShipping(form);
+    // Map form fields to ShippingInfo interface
+    updateShipping({
+      shipping_address: form.address,
+      pincode: form.pincode,
+      city: form.city,
+      state: form.state,
+    });
     try {
       await handlePayment();
     } catch (error) {
-      console.error("Payment error:", error);
+      // Only log in development
+      if (import.meta.env.DEV) {
+        console.error("Payment error:", error);
+      }
       // Error is handled by usePayment hook
     }
     setShowForm(false);

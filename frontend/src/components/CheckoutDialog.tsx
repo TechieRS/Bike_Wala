@@ -11,6 +11,7 @@ import { usePayment } from "../hooks/usePayment";
 import { useCartStore } from "../store/cartStore";
 import AuthModal from "./AuthModal";
 import PaymentResultModal from "./PaymentResultModal";
+import DemoPaymentModal from "./DemoPaymentModal";
 
 // BUG FIX #15: Extract validation logic to helper functions
 const hasCompleteShipping = (shipping: {
@@ -45,7 +46,8 @@ const isFormValid = (form: {
 
 const CheckoutDialog: React.FC = () => {
   const { user, token, updateShipping } = useUserStore();
-  const { handlePayment, isProcessing, paymentResult, clearPaymentResult } =
+  const { handlePayment, isProcessing, paymentResult, clearPaymentResult,
+    demoOrderData, handleDemoSuccess, handleDemoCancel } =
     usePayment();
   const { totalAmount, totalItems } = useCartStore();
   const [showForm, setShowForm] = useState(false);
@@ -73,7 +75,12 @@ const CheckoutDialog: React.FC = () => {
       return;
     }
     if (hasShipping) {
-      handlePayment();
+      handlePayment({
+        shipping_address: user.shipping_address,
+        pincode: user.pincode,
+        city: user.city,
+        state: user.state,
+      });
     } else {
       clearPaymentResult();
       setShowForm(true);
@@ -82,15 +89,15 @@ const CheckoutDialog: React.FC = () => {
 
   const onSubmit = async () => {
     if (!isFormValidated) return;
-    // Map form fields to ShippingInfo interface
-    updateShipping({
+    const shippingInfo = {
       shipping_address: form.address,
       pincode: form.pincode,
       city: form.city,
       state: form.state,
-    });
+    };
+    updateShipping(shippingInfo);
     try {
-      await handlePayment();
+      await handlePayment(shippingInfo);
     } catch (error) {
       // Only log in development
       if (import.meta.env.DEV) {
@@ -233,6 +240,19 @@ const CheckoutDialog: React.FC = () => {
 
       {/* Auth Modal (if not logged in) */}
       <AuthModal open={showAuth} onClose={() => setShowAuth(false)} />
+
+      {/* Demo Payment Modal */}
+      {demoOrderData && user && (
+        <DemoPaymentModal
+          open={!!demoOrderData}
+          amount={demoOrderData.amountRupees}
+          userName={`${user.first_name} ${user.last_name}`}
+          userEmail={user.email}
+          userPhone={user.phone}
+          onSuccess={handleDemoSuccess}
+          onCancel={handleDemoCancel}
+        />
+      )}
 
       {/* Payment Result Modal */}
       <PaymentResultModal

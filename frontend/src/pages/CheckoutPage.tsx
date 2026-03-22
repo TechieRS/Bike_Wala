@@ -16,6 +16,7 @@ import { usePayment } from "../hooks/usePayment";
 import SEOHead from "../components/SEOHead";
 import AuthModal from "../components/AuthModal";
 import ProductImage from "../components/ProductImage";
+import DemoPaymentModal from "../components/DemoPaymentModal";
 import { LinkButton } from "../components/LinkButton";
 
 const MotionBox = motion.create(Box);
@@ -26,7 +27,7 @@ const CheckoutPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, token, updateShipping } = useUserStore();
   const { items, totalItems, totalAmount } = useCartStore();
-  const { handlePayment, isProcessing, paymentResult } = usePayment();
+  const { handlePayment, isProcessing, paymentResult, clearPaymentResult, demoOrderData, handleDemoSuccess, handleDemoCancel } = usePayment();
   const [step, setStep] = useState(0);
   const [showAuth, setShowAuth] = useState(false);
 
@@ -90,19 +91,21 @@ const CheckoutPage: React.FC = () => {
 
   // If payment completed, redirect to status page
   if (paymentResult) {
+    clearPaymentResult();
     navigate(`/payment/${paymentResult.status}`, { replace: true });
     return null;
   }
 
   const handleProceedToPayment = async () => {
-    updateShipping({
+    const shippingInfo = {
       shipping_address: form.address,
       pincode: form.pincode,
       city: form.city,
       state: form.state,
-    });
+    };
+    updateShipping(shippingInfo);
     try {
-      await handlePayment();
+      await handlePayment(shippingInfo);
     } catch (error) {
       if (import.meta.env.DEV) console.error("Payment error:", error);
     }
@@ -382,6 +385,19 @@ const CheckoutPage: React.FC = () => {
           </SimpleGrid>
         </Container>
       </Box>
+
+      {/* Demo Payment Modal */}
+      {demoOrderData && (
+        <DemoPaymentModal
+          open={!!demoOrderData}
+          amount={demoOrderData.amountRupees}
+          userName={`${user.first_name} ${user.last_name}`}
+          userEmail={user.email}
+          userPhone={user.phone}
+          onSuccess={handleDemoSuccess}
+          onCancel={handleDemoCancel}
+        />
+      )}
     </>
   );
 };

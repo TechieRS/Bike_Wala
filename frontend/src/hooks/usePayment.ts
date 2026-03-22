@@ -22,12 +22,19 @@ export interface PaymentResult {
   amount?: number; // in paise
 }
 
+export interface DemoOrderData {
+  razorpay_order_id: string;
+  amount: number; // in paise
+  amountRupees: number;
+}
+
 export const usePayment = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [_isSyncing, setIsSyncing] = useState(false); // Internal state for cart sync
   const [paymentResult, setPaymentResult] = useState<PaymentResult | null>(
     null,
   );
+  const [demoOrderData, setDemoOrderData] = useState<DemoOrderData | null>(null);
   const { Razorpay } = useRazorpay();
   const { items, clearCart } = useCartStore();
   const { user, token } = useUserStore();
@@ -127,7 +134,9 @@ export const usePayment = () => {
     [token, items],
   );
 
-  const handlePayment = useCallback(async () => {
+  const handlePayment = useCallback(async (shippingOverride?: {
+    shipping_address: string; pincode: string; city: string; state: string;
+  }) => {
     if (!user || !token) {
       return;
     }
@@ -151,10 +160,10 @@ export const usePayment = () => {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          shipping_address: user.shipping_address || "",
-          pincode: user.pincode || "",
-          city: user.city || "",
-          state: user.state || "",
+          shipping_address: shippingOverride?.shipping_address || user.shipping_address || "",
+          pincode: shippingOverride?.pincode || user.pincode || "",
+          city: shippingOverride?.city || user.city || "",
+          state: shippingOverride?.state || user.state || "",
         }),
       });
 
@@ -165,19 +174,14 @@ export const usePayment = () => {
 
       const orderData = await response.json();
 
-      // Demo mode: verify on backend and show success
+      // Demo mode: show the simulated payment modal instead of instantly verifying
       if (orderData.demo) {
-        await verifyPayment(
-          orderData.razorpay_order_id,
-          `pay_demo_${Date.now()}`,
-          "demo_signature",
-        );
-        clearCart();
-        setPaymentResult({
-          status: "success",
-          orderId: orderData.razorpay_order_id,
+        setDemoOrderData({
+          razorpay_order_id: orderData.razorpay_order_id,
           amount: orderData.amount,
+          amountRupees: Math.round(orderData.amount / 100),
         });
+        setIsProcessing(false);
         return;
       }
 
@@ -266,5 +270,34 @@ export const usePayment = () => {
     }
   }, [Razorpay, items, user, token, clearCart, syncCartToServer, verifyPayment]);
 
-  return { handlePayment, isProcessing, paymentResult, clearPaymentResult };
+  /** Called when the DemoPaymentModal's animation completes */
+  const handleDemoSuccess = useCallback(async () => {
+    if (!demoOrderData) return;
+    try {
+      await verifyPayment(
+        demoOrderData.razorpay_order_id,
+        `pay_demo_${Date.now()}`,
+        "demo_signature",
+      );
+      clearCart();
+      setPaymentResult({
+        status: "success",
+        orderId: demoOrderData.razorpay_order_id,
+        amount: demoOrderData.amount,
+      });
+    } catch {
+      setPaymentResult({ status: "failed" });
+    } finally {
+      setDemoOrderData(null);
+    }
+  }, [demoOrderData, verifyPayment, clearCart]);
+
+  const handleDemoCancel = useCallback(() => {
+    setDemoOrderData(null);
+  }, []);
+
+  return {
+    handlePayment, isProcessing, paymentResult, clearPaymentResult,
+    demoOrderData, handleDemoSuccess, handleDemoCancel,
+  };
 };

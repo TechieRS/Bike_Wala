@@ -13,7 +13,7 @@ from starlette.responses import Response
 
 from config import settings
 from database import create_db_and_tables
-from routers import vehicles, products, payments, auth, cart, orders, profile, seo
+from routers import vehicles, products, payments, auth, cart, orders, profile, seo, reviews, admin
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -35,7 +35,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data: https:; "
             "frame-src https://api.razorpay.com https://checkout.razorpay.com; "
-            "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com;"
+            "connect-src 'self' http://localhost:8000 https://api.razorpay.com https://lumberjack.razorpay.com;"
         )
 
         return response
@@ -78,7 +78,7 @@ app.add_middleware(
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     # Allow specific methods - DELETE restricted to cart operations only via path-based logic
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
 )
 
@@ -94,6 +94,8 @@ app.include_router(payments.router, prefix="/api")
 app.include_router(cart.router, prefix="/api")
 app.include_router(orders.router, prefix="/api")
 app.include_router(profile.router, prefix="/api")
+app.include_router(reviews.router, prefix="/api")
+app.include_router(admin.router, prefix="/api")
 app.include_router(seo.router)
 
 # Static files — product images, fallbacks

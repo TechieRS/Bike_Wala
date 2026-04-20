@@ -50,9 +50,9 @@ const Navbar: React.FC = () => {
     setSearchQuery("");
   }, [searchQuery, navigate]);
 
-  const handleSearchKeyDown = (e: React.KeyboardEvent) => {
+  const handleSearchKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === "Enter") handleSearch();
-  };
+  }, [handleSearch]);
 
   return (
     <Box as="header" position="sticky" top={0} zIndex={1000}>
@@ -163,6 +163,19 @@ const Navbar: React.FC = () => {
             <HStack gap={5} flexShrink={0}>
               {user ? (
                 <HStack gap={3}>
+                  {user.is_admin && (
+                    <Link to="/admin" style={{ textDecoration: "none" }}>
+                      <Text
+                        fontSize="xs"
+                        color="#10b981"
+                        fontWeight="700"
+                        cursor="pointer"
+                        _hover={{ textDecoration: "underline" }}
+                      >
+                        ⚡ Admin
+                      </Text>
+                    </Link>
+                  )}
                   <Link to="/account" style={{ textDecoration: "none" }}>
                     <Text
                       fontSize="xs"

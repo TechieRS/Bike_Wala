@@ -1,12 +1,12 @@
 /**
  * AccountPage
- * User account dashboard with profile summary, quick links, and recent orders.
+ * User account dashboard with editable profile, address, and recent orders.
  */
 
 import React, { useEffect, useState } from "react";
 import {
   Box, Container, Text, VStack, HStack, SimpleGrid,
-  Button, Badge, Spinner,
+  Button, Badge, Spinner, Input,
 } from "@chakra-ui/react";
 import { Link, useNavigate } from "react-router-dom";
 import { useUserStore } from "../store/userStore";
@@ -35,9 +35,21 @@ const STATUS_COLORS: Record<string, string> = {
 
 const AccountPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, token, logout } = useUserStore();
+  const { user, token, logout, updateProfile, updateAddress } = useUserStore();
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
+
+  // Profile edit state
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({ first_name: "", last_name: "", phone: "" });
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileMsg, setProfileMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  // Address edit state
+  const [editingAddress, setEditingAddress] = useState(false);
+  const [addressForm, setAddressForm] = useState({ address: "", pincode: "", city: "", state: "" });
+  const [addressSaving, setAddressSaving] = useState(false);
+  const [addressMsg, setAddressMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Auth guard
   useEffect(() => {
@@ -60,12 +72,59 @@ const AccountPage: React.FC = () => {
       .catch(() => setLoadingOrders(false));
   }, [token]);
 
+  // Initialize forms when user data loads
+  useEffect(() => {
+    if (user) {
+      setProfileForm({
+        first_name: user.first_name,
+        last_name: user.last_name,
+        phone: user.phone,
+      });
+      setAddressForm({
+        address: user.shipping_address || "",
+        pincode: user.pincode || "",
+        city: user.city || "",
+        state: user.state || "",
+      });
+    }
+  }, [user]);
+
   if (!user || !token) return null;
 
   const handleLogout = () => {
     logout();
     navigate("/");
   };
+
+  const handleSaveProfile = async () => {
+    setProfileSaving(true);
+    setProfileMsg(null);
+    try {
+      await updateProfile(profileForm);
+      setProfileMsg({ type: "success", text: "Profile updated!" });
+      setEditingProfile(false);
+    } catch {
+      setProfileMsg({ type: "error", text: "Failed to update profile" });
+    }
+    setProfileSaving(false);
+    setTimeout(() => setProfileMsg(null), 3000);
+  };
+
+  const handleSaveAddress = async () => {
+    setAddressSaving(true);
+    setAddressMsg(null);
+    try {
+      await updateAddress(addressForm);
+      setAddressMsg({ type: "success", text: "Address saved!" });
+      setEditingAddress(false);
+    } catch {
+      setAddressMsg({ type: "error", text: "Failed to save address" });
+    }
+    setAddressSaving(false);
+    setTimeout(() => setAddressMsg(null), 3000);
+  };
+
+  const hasAddress = user.shipping_address && user.pincode && user.city && user.state;
 
   return (
     <>
@@ -110,17 +169,94 @@ const AccountPage: React.FC = () => {
                   Phone: {user.phone}
                 </Text>
               </VStack>
-              <Button
-                variant="outline"
-                color="white"
-                borderColor="whiteAlpha.300"
-                size="sm"
-                onClick={handleLogout}
-                _hover={{ bg: "whiteAlpha.100" }}
-              >
-                Logout
-              </Button>
+              <HStack gap={2}>
+                <Button
+                  variant="outline"
+                  color="white"
+                  borderColor="whiteAlpha.300"
+                  size="sm"
+                  onClick={() => setEditingProfile(!editingProfile)}
+                  _hover={{ bg: "whiteAlpha.100" }}
+                >
+                  {editingProfile ? "Cancel" : "✏️ Edit Profile"}
+                </Button>
+                <Button
+                  variant="outline"
+                  color="white"
+                  borderColor="whiteAlpha.300"
+                  size="sm"
+                  onClick={handleLogout}
+                  _hover={{ bg: "whiteAlpha.100" }}
+                >
+                  Logout
+                </Button>
+              </HStack>
             </HStack>
+
+            {/* Inline Profile Edit Form */}
+            {editingProfile && (
+              <Box mt={5} pt={5} borderTop="1px solid" borderColor="whiteAlpha.200">
+                <SimpleGrid columns={{ base: 1, md: 3 }} gap={3}>
+                  <Box>
+                    <Text fontSize="xs" color="whiteAlpha.600" mb={1}>First Name</Text>
+                    <Input
+                      value={profileForm.first_name}
+                      onChange={(e) => setProfileForm({ ...profileForm, first_name: e.target.value })}
+                      bg="whiteAlpha.100"
+                      color="white"
+                      border="1px solid"
+                      borderColor="whiteAlpha.300"
+                      size="sm"
+                      borderRadius="lg"
+                    />
+                  </Box>
+                  <Box>
+                    <Text fontSize="xs" color="whiteAlpha.600" mb={1}>Last Name</Text>
+                    <Input
+                      value={profileForm.last_name}
+                      onChange={(e) => setProfileForm({ ...profileForm, last_name: e.target.value })}
+                      bg="whiteAlpha.100"
+                      color="white"
+                      border="1px solid"
+                      borderColor="whiteAlpha.300"
+                      size="sm"
+                      borderRadius="lg"
+                    />
+                  </Box>
+                  <Box>
+                    <Text fontSize="xs" color="whiteAlpha.600" mb={1}>Phone</Text>
+                    <Input
+                      value={profileForm.phone}
+                      onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                      bg="whiteAlpha.100"
+                      color="white"
+                      border="1px solid"
+                      borderColor="whiteAlpha.300"
+                      size="sm"
+                      borderRadius="lg"
+                    />
+                  </Box>
+                </SimpleGrid>
+                <HStack mt={3} gap={2}>
+                  <Button
+                    size="sm"
+                    bg="#f97316"
+                    color="white"
+                    _hover={{ bg: "#ea580c" }}
+                    onClick={handleSaveProfile}
+                    disabled={profileSaving}
+                    borderRadius="lg"
+                  >
+                    {profileSaving ? "Saving..." : "Save Profile"}
+                  </Button>
+                  {profileMsg && (
+                    <Text fontSize="xs" color={profileMsg.type === "success" ? "green.300" : "red.300"}>
+                      {profileMsg.text}
+                    </Text>
+                  )}
+                </HStack>
+              </Box>
+            )}
           </Box>
 
           {/* Quick Links */}
@@ -148,6 +284,98 @@ const AccountPage: React.FC = () => {
               </Link>
             ))}
           </SimpleGrid>
+
+          {/* Saved Address Section */}
+          <Box mb={8}>
+            <HStack justify="space-between" mb={4}>
+              <Text fontSize="lg" fontWeight="700" color="gray.900">📍 Saved Address</Text>
+              <Button
+                size="xs"
+                variant="outline"
+                colorPalette="orange"
+                borderRadius="full"
+                onClick={() => setEditingAddress(!editingAddress)}
+              >
+                {editingAddress ? "Cancel" : hasAddress ? "Edit Address" : "Add Address"}
+              </Button>
+            </HStack>
+
+            {editingAddress ? (
+              <Box bg="gray.50" p={5} borderRadius="xl" border="1px solid" borderColor="gray.200">
+                <VStack gap={3} align="stretch">
+                  <Box>
+                    <Text fontSize="xs" fontWeight="600" color="gray.600" mb={1}>Full Address</Text>
+                    <Input
+                      value={addressForm.address}
+                      onChange={(e) => setAddressForm({ ...addressForm, address: e.target.value })}
+                      placeholder="123 Street, Area, Landmark"
+                      size="sm"
+                      borderRadius="lg"
+                    />
+                  </Box>
+                  <SimpleGrid columns={{ base: 1, md: 3 }} gap={3}>
+                    <Box>
+                      <Text fontSize="xs" fontWeight="600" color="gray.600" mb={1}>Pincode</Text>
+                      <Input
+                        value={addressForm.pincode}
+                        onChange={(e) => setAddressForm({ ...addressForm, pincode: e.target.value })}
+                        placeholder="110001"
+                        size="sm"
+                        borderRadius="lg"
+                      />
+                    </Box>
+                    <Box>
+                      <Text fontSize="xs" fontWeight="600" color="gray.600" mb={1}>City</Text>
+                      <Input
+                        value={addressForm.city}
+                        onChange={(e) => setAddressForm({ ...addressForm, city: e.target.value })}
+                        placeholder="New Delhi"
+                        size="sm"
+                        borderRadius="lg"
+                      />
+                    </Box>
+                    <Box>
+                      <Text fontSize="xs" fontWeight="600" color="gray.600" mb={1}>State</Text>
+                      <Input
+                        value={addressForm.state}
+                        onChange={(e) => setAddressForm({ ...addressForm, state: e.target.value })}
+                        placeholder="Delhi"
+                        size="sm"
+                        borderRadius="lg"
+                      />
+                    </Box>
+                  </SimpleGrid>
+                  <HStack gap={2}>
+                    <Button
+                      size="sm"
+                      bg="#f97316"
+                      color="white"
+                      _hover={{ bg: "#ea580c" }}
+                      onClick={handleSaveAddress}
+                      disabled={addressSaving}
+                      borderRadius="lg"
+                    >
+                      {addressSaving ? "Saving..." : "Save Address"}
+                    </Button>
+                    {addressMsg && (
+                      <Text fontSize="xs" color={addressMsg.type === "success" ? "green.600" : "red.600"}>
+                        {addressMsg.text}
+                      </Text>
+                    )}
+                  </HStack>
+                </VStack>
+              </Box>
+            ) : hasAddress ? (
+              <Box bg="gray.50" p={5} borderRadius="xl" border="1px solid" borderColor="gray.200">
+                <Text fontSize="sm" color="gray.700">{user.shipping_address}</Text>
+                <Text fontSize="sm" color="gray.500">{user.city}, {user.state} — {user.pincode}</Text>
+              </Box>
+            ) : (
+              <Box bg="gray.50" p={5} borderRadius="xl" border="1px solid" borderColor="gray.200" textAlign="center">
+                <Text fontSize="sm" color="gray.500">No saved address. Add one for faster checkout.</Text>
+              </Box>
+            )}
+          </Box>
 
           {/* Recent Orders */}
           <Box mb={8}>

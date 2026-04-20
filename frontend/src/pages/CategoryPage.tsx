@@ -8,7 +8,7 @@ import {
   Box, Container, Text, VStack, SimpleGrid,
   Spinner, Button, Badge, HStack,
 } from "@chakra-ui/react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import SEOHead from "../components/SEOHead";
 import Breadcrumbs from "../components/Breadcrumbs";
@@ -46,6 +46,8 @@ const SORT_OPTIONS = [
 
 const CategoryPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchQuery = searchParams.get("q") || "";
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<CategoryMeta[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,6 +55,8 @@ const CategoryPage: React.FC = () => {
 
   const categoryName = slug
     ? slug.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
+    : searchQuery
+    ? `Search: "${searchQuery}"`
     : "All Products";
 
   // Fetch categories on mount
@@ -60,14 +64,17 @@ const CategoryPage: React.FC = () => {
     fetch(`${API_BASE_URL}/products/categories`)
       .then(res => res.json())
       .then(data => setCategories(data))
-      .catch(() => {});
+      .catch((error) => {
+        if (import.meta.env.DEV) console.warn("Failed to fetch categories:", error);
+      });
   }, []);
 
-  // Fetch products when slug or sort changes
+  // Fetch products when slug, sort, or search changes
   useEffect(() => {
     setLoading(true);
     const params = new URLSearchParams({ sort, limit: "100" });
     if (slug) params.set("category", slug);
+    if (searchQuery) params.set("q", searchQuery);
 
     fetch(`${API_BASE_URL}/products/all?${params}`)
       .then(res => res.json())
@@ -79,7 +86,7 @@ const CategoryPage: React.FC = () => {
         setProducts([]);
         setLoading(false);
       });
-  }, [slug, sort]);
+  }, [slug, sort, searchQuery]);
 
   return (
     <>
@@ -106,6 +113,19 @@ const CategoryPage: React.FC = () => {
             <Text fontSize="sm" color="whiteAlpha.700" mt={1}>
               {loading ? "Loading..." : `${products.length} products found`}
             </Text>
+            {searchQuery && (
+              <Button
+                size="xs"
+                variant="outline"
+                color="white"
+                borderColor="whiteAlpha.400"
+                mt={2}
+                onClick={() => setSearchParams({})}
+                _hover={{ bg: "whiteAlpha.100" }}
+              >
+                ✕ Clear Search
+              </Button>
+            )}
           </Container>
         </Box>
 

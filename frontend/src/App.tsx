@@ -28,6 +28,15 @@ const ContactPage = React.lazy(() => import("./pages/ContactPage"));
 const AuthPage = React.lazy(() => import("./pages/AuthPage"));
 const NotFoundPage = React.lazy(() => import("./pages/NotFoundPage"));
 
+// Admin pages (lazy loaded)
+const AdminLayout = React.lazy(() => import("./components/AdminLayout"));
+const AdminDashboardPage = React.lazy(() => import("./pages/admin/AdminDashboardPage"));
+const AdminProductsPage = React.lazy(() => import("./pages/admin/AdminProductsPage"));
+const AdminProductFormPage = React.lazy(() => import("./pages/admin/AdminProductFormPage"));
+const AdminOrdersPage = React.lazy(() => import("./pages/admin/AdminOrdersPage"));
+const AdminCustomersPage = React.lazy(() => import("./pages/admin/AdminCustomersPage"));
+const AdminReviewsPage = React.lazy(() => import("./pages/admin/AdminReviewsPage"));
+
 /** Loading fallback for lazy-loaded routes */
 const PageLoader: React.FC = () => (
   <VStack py={20} gap={4} align="center">
@@ -40,39 +49,54 @@ const App: React.FC = () => {
   return (
     <ErrorBoundary>
       <BrowserRouter>
-        <MainLayout>
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
-              {/* Public pages */}
-              <Route path="/" element={<HomePage />} />
-              <Route path="/product/:productId" element={<ProductDetailPage />} />
-              <Route path="/category" element={<CategoryPage />} />
-              <Route path="/category/:slug" element={<CategoryPage />} />
-              <Route path="/cart" element={<CartPage />} />
-              <Route path="/checkout" element={<CheckoutPage />} />
-              <Route path="/payment/:status" element={<PaymentStatusPage />} />
-              <Route path="/auth" element={<AuthPage />} />
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            {/* Admin routes — separate layout, no Navbar/Footer */}
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<AdminDashboardPage />} />
+              <Route path="products" element={<AdminProductsPage />} />
+              <Route path="products/new" element={<AdminProductFormPage />} />
+              <Route path="products/:id/edit" element={<AdminProductFormPage />} />
+              <Route path="orders" element={<AdminOrdersPage />} />
+              <Route path="customers" element={<AdminCustomersPage />} />
+              <Route path="reviews" element={<AdminReviewsPage />} />
+            </Route>
 
-              {/* Account (auth-guarded inside) */}
-              <Route path="/account" element={<AccountPage />} />
-              <Route path="/account/orders" element={<OrdersPage />} />
-              <Route path="/account/orders/:orderId" element={<OrderDetailPage />} />
+            {/* Public store routes — with Navbar/Footer */}
+            <Route path="/*" element={
+              <MainLayout>
+                <Routes>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/product/:productId" element={<ProductDetailPage />} />
+                  <Route path="/category" element={<CategoryPage />} />
+                  <Route path="/category/:slug" element={<CategoryPage />} />
+                  <Route path="/cart" element={<CartPage />} />
+                  <Route path="/checkout" element={<CheckoutPage />} />
+                  <Route path="/payment/:status" element={<PaymentStatusPage />} />
+                  <Route path="/auth" element={<AuthPage />} />
 
-              {/* Informational pages */}
-              <Route path="/about" element={<AboutPage />} />
-              <Route path="/contact" element={<ContactPage />} />
+                  {/* Account (auth-guarded inside) */}
+                  <Route path="/account" element={<AccountPage />} />
+                  <Route path="/account/orders" element={<OrdersPage />} />
+                  <Route path="/account/orders/:orderId" element={<OrderDetailPage />} />
 
-              {/* Policy pages (dynamic slug) */}
-              <Route path="/shipping-policy" element={<PolicyPage />} />
-              <Route path="/returns-policy" element={<PolicyPage />} />
-              <Route path="/privacy-policy" element={<PolicyPage />} />
-              <Route path="/terms" element={<PolicyPage />} />
+                  {/* Informational pages */}
+                  <Route path="/about" element={<AboutPage />} />
+                  <Route path="/contact" element={<ContactPage />} />
 
-              {/* 404 catch-all */}
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
-          </Suspense>
-        </MainLayout>
+                  {/* Policy pages (dynamic slug) */}
+                  <Route path="/shipping-policy" element={<PolicyPage />} />
+                  <Route path="/returns-policy" element={<PolicyPage />} />
+                  <Route path="/privacy-policy" element={<PolicyPage />} />
+                  <Route path="/terms" element={<PolicyPage />} />
+
+                  {/* 404 catch-all */}
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </MainLayout>
+            } />
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </ErrorBoundary>
   );

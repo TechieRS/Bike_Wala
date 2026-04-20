@@ -4,6 +4,8 @@ Endpoints for fetching products filtered by vehicle compatibility,
 browsing all products, category listing, and product detail.
 """
 
+from typing import Optional
+
 from fastapi import APIRouter, Depends, Query, HTTPException, Path
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
@@ -71,19 +73,26 @@ def _product_to_read(product: Product) -> ProductRead:
         is_active=product.is_active,
         available_colors=product.colors_list,
         available_sizes=product.sizes_list,
+        color_images=product.color_images_dict,
     )
 
 
 @router.get("/all", response_model=list[ProductRead])
 async def get_all_products(
-    category: str | None = Query(None, description="Filter by category name"),
+    category: Optional[str] = Query(None, description="Filter by category name"),
+    q: Optional[str] = Query(None, description="Search products by name"),
     sort: str = Query("name", description="Sort by: name, price_asc, price_desc, newest"),
     page: int = Query(1, ge=1, description="Page number"),
     limit: int = Query(20, ge=1, le=100, description="Items per page"),
     session: AsyncSession = Depends(get_session),
 ):
-    """Browse all active products with optional filtering and sorting"""
+    """Browse all active products with optional filtering, search, and sorting"""
     stmt = select(Product).where(Product.is_active == True)
+
+    # Text search filter
+    if q and q.strip():
+        search_term = f"%{q.strip()}%"
+        stmt = stmt.where(Product.name.ilike(search_term))
 
     # Category filter
     if category:
@@ -153,6 +162,7 @@ async def get_product_detail(
         created_at=product.created_at,
         available_colors=product.colors_list,
         available_sizes=product.sizes_list,
+        color_images=product.color_images_dict,
         compatible_vehicles=compatible,
     )
 
@@ -161,7 +171,7 @@ async def get_product_detail(
 async def get_products(
     brand_id: int = Query(..., description="Brand ID"),
     model_id: int = Query(..., description="Vehicle Model ID"),
-    category: str | None = Query(None, description="Optional category filter"),
+    category: Optional[str] = Query(None, description="Optional category filter"),
     session: AsyncSession = Depends(get_session),
 ):
     """Get products compatible with a specific vehicle model"""

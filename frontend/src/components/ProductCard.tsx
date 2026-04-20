@@ -4,13 +4,14 @@
  * Chakra UI v3 + Framer Motion
  */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Box, Text, Badge, VStack, HStack } from "@chakra-ui/react";
 import { motion } from "framer-motion";
 import { useCartStore } from "../store/cartStore";
 import ProductImage from "./ProductImage";
 
 const MotionBox = motion.create(Box);
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
 
 // BUG FIX #12: Extract hardcoded discount logic to configuration
 const DISCOUNT_PERCENT = 20;
@@ -34,12 +35,27 @@ const ProductCard: React.FC<ProductCardProps> = (product) => {
   const addItem = useCartStore((state) => state.addItem);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [rating, setRating] = useState<{ avg: number; count: number } | null>(null);
 
   const originalPrice = Math.round(product.price * DISCOUNT_MULTIPLIER);
   const discountPercent = DISCOUNT_PERCENT;
   const isOutOfStock =
     !product.is_active ||
     (product.quantity_in_stock !== undefined && product.quantity_in_stock <= 0);
+
+  // Fetch review stats
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/reviews/${product.id}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.stats && data.stats.total_count > 0) {
+          setRating({ avg: data.stats.avg_rating, count: data.stats.total_count });
+        }
+      })
+      .catch((error) => {
+        if (import.meta.env.DEV) console.warn("Failed to fetch review stats:", error);
+      });
+  }, [product.id]);
 
   const handleAddToCart = () => {
     if (isOutOfStock) return;
@@ -68,22 +84,24 @@ const ProductCard: React.FC<ProductCardProps> = (product) => {
       }}
       transition={{ duration: 0.25 }}
     >
-      {/* Discount Badge */}
-      <Badge
-        position="absolute"
-        top={3}
-        left={3}
-        zIndex={2}
-        bg="#ef4444"
-        color="white"
-        fontSize="xs"
-        fontWeight="700"
-        px={2}
-        py={0.5}
-        borderRadius="sm"
-      >
-        -{discountPercent}%
-      </Badge>
+      {/* Discount Badge — hidden when out of stock to avoid overlap */}
+      {!isOutOfStock && (
+        <Badge
+          position="absolute"
+          top={3}
+          left={3}
+          zIndex={2}
+          bg="#ef4444"
+          color="white"
+          fontSize="xs"
+          fontWeight="700"
+          px={2}
+          py={0.5}
+          borderRadius="sm"
+        >
+          -{discountPercent}%
+        </Badge>
+      )}
 
       {/* Out of Stock Badge */}
       {isOutOfStock && (
@@ -203,6 +221,20 @@ const ProductCard: React.FC<ProductCardProps> = (product) => {
             ₹{originalPrice.toLocaleString("en-IN")}
           </Text>
         </HStack>
+
+        {/* Star Rating */}
+        {rating && (
+          <HStack gap={1} mt={-1}>
+            <HStack gap={0.5}>
+              {[1, 2, 3, 4, 5].map((s) => (
+                <Text key={s} fontSize="xs" color={s <= Math.round(rating.avg) ? "#f59e0b" : "gray.300"}>
+                  ★
+                </Text>
+              ))}
+            </HStack>
+            <Text fontSize="xs" color="gray.500">({rating.count})</Text>
+          </HStack>
+        )}
       </VStack>
     </MotionBox>
   );

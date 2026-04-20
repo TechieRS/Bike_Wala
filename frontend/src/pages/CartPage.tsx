@@ -15,12 +15,14 @@ import SEOHead from "../components/SEOHead";
 import Breadcrumbs from "../components/Breadcrumbs";
 import ProductImage from "../components/ProductImage";
 import { LinkButton } from "../components/LinkButton";
+import { useStockCheck } from "../hooks/useStockCheck";
 
 const MotionBox = motion.create(Box);
 
 const CartPage: React.FC = () => {
   const { items, totalItems, totalAmount, removeItem, updateQuantity, clearCart } =
     useCartStore();
+  const { stockMap, hasStockIssues } = useStockCheck(items);
 
   if (items.length === 0) {
     return (
@@ -179,6 +181,19 @@ const CartPage: React.FC = () => {
                               Remove
                             </Button>
                           </HStack>
+
+                          {/* Stock warning */}
+                          {stockMap[item.id]?.warning && (
+                            <Badge
+                              colorPalette={stockMap[item.id].isOutOfStock ? "red" : stockMap[item.id].exceeds ? "red" : "orange"}
+                              fontSize="2xs"
+                              px={2}
+                              py={0.5}
+                              borderRadius="full"
+                            >
+                              ⚠ {stockMap[item.id].warning}
+                            </Badge>
+                          )}
                         </VStack>
 
                         {/* Line total */}
@@ -256,15 +271,17 @@ const CartPage: React.FC = () => {
                   to="/checkout"
                   w="full"
                   mt={6}
-                  bg="#f97316"
+                  bg={hasStockIssues ? "gray.400" : "#f97316"}
                   color="white"
                   size="lg"
                   fontWeight="700"
                   borderRadius="xl"
                   h="52px"
-                  _hover={{ bg: "#ea580c" }}
+                  _hover={{ bg: hasStockIssues ? "gray.400" : "#ea580c" }}
+                  pointerEvents={hasStockIssues ? "none" : "auto"}
+                  opacity={hasStockIssues ? 0.7 : 1}
                 >
-                  Proceed to Checkout
+                  {hasStockIssues ? "Fix Stock Issues" : "Proceed to Checkout"}
                 </LinkButton>
 
                 {/* Trust */}

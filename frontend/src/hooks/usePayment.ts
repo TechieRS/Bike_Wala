@@ -28,6 +28,39 @@ export interface DemoOrderData {
   amountRupees: number;
 }
 
+/** Razorpay checkout options — typed instead of using `any` (Bug #8 fix) */
+interface RazorpayOptions {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  prefill: {
+    name: string;
+    email: string;
+    contact: string;
+    method?: string;
+  };
+  config?: {
+    display?: {
+      blocks?: Record<string, {
+        name: string;
+        instruments: Array<{ method: string; flows?: string[] }>;
+      }>;
+      sequence?: string[];
+      preferences?: { show_default_blocks: boolean };
+    };
+  };
+  theme?: { color: string };
+  modal?: { ondismiss?: () => void };
+  handler: (response: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) => void;
+}
+
 export const usePayment = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [_isSyncing, setIsSyncing] = useState(false); // Internal state for cart sync
@@ -186,8 +219,7 @@ export const usePayment = () => {
       }
 
       // 3. Open Razorpay checkout with all payment methods
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const options: any = {
+      const options: RazorpayOptions = {
         key: orderData.key_id,
         amount: orderData.amount,
         currency: orderData.currency,
@@ -285,7 +317,8 @@ export const usePayment = () => {
         orderId: demoOrderData.razorpay_order_id,
         amount: demoOrderData.amount,
       });
-    } catch {
+    } catch (error) {
+      if (import.meta.env.DEV) console.warn("Demo payment verification failed:", error);
       setPaymentResult({ status: "failed" });
     } finally {
       setDemoOrderData(null);

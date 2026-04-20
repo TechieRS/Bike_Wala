@@ -6,9 +6,10 @@ Run: python seed.py
 import asyncio
 import random
 import json
-from sqlmodel import SQLModel
+import bcrypt
+from sqlmodel import SQLModel, select
 from database import engine, async_session
-from models import Brand, VehicleModel, Product, ProductVehicleModel
+from models import Brand, VehicleModel, Product, ProductVehicleModel, User, Review
 
 
 # ---------------------------------------------------------------------------
@@ -649,6 +650,89 @@ async def seed():
                     session.add(link)
 
         await session.commit()
+
+        # --- Admin User ---
+        async with async_session() as admin_session:
+            admin_password = bcrypt.hashpw("Admin@1234".encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+            admin_user = User(
+                email="admin@bikewala.in",
+                phone="9876543210",
+                first_name="Admin",
+                last_name="Bikewala",
+                password_hash=admin_password,
+                is_admin=True,
+            )
+            admin_session.add(admin_user)
+            await admin_session.commit()
+            print("✅ Created admin user: admin@bikewala.in / Admin@1234")
+
+        # --- Seed Reviews ---
+        REVIEW_USERS = [
+            ("Rahul", "Sharma", "rahul@test.com", "9000000001"),
+            ("Priya", "Patel", "priya@test.com", "9000000002"),
+            ("Amit", "Kumar", "amit@test.com", "9000000003"),
+            ("Sneha", "Reddy", "sneha@test.com", "9000000004"),
+            ("Vikram", "Singh", "vikram@test.com", "9000000005"),
+        ]
+
+        REVIEW_TITLES = [
+            "Excellent quality!", "Good value for money", "Highly recommended",
+            "Perfect fitment", "Decent product", "Worth every rupee",
+            "Solid build quality", "Great for touring", "Must have accessory",
+            "Superb finish", "Does the job well", "Premium feel",
+        ]
+
+        REVIEW_COMMENTS = [
+            "Installed it myself in 20 minutes. Fits perfectly and looks great on the bike.",
+            "Been using it for 3 months now, no issues at all. Very happy with the purchase.",
+            "The build quality is excellent. Way better than what I expected at this price point.",
+            "Ordered for my RE Classic 350. Fitment was spot on, no modifications needed.",
+            "Good product overall. Packaging could have been better but the product itself is solid.",
+            "This is my second purchase from Bikewala. Quality is consistently great.",
+            "Compared this with other brands and Bikewala offers the best value. Recommended!",
+            "Took it on a 2000km road trip. Held up perfectly even on rough off-road sections.",
+            "The finish and attention to detail is impressive. You can tell it's a quality product.",
+            "Easy installation, great looks, and functional too. What more could you want?",
+        ]
+
+        async with async_session() as review_session:
+            # Create reviewer users
+            reviewer_ids = []
+            test_password = bcrypt.hashpw("Test@1234".encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+            for first, last, email, phone in REVIEW_USERS:
+                reviewer = User(
+                    email=email, phone=phone,
+                    first_name=first, last_name=last,
+                    password_hash=test_password,
+                )
+                review_session.add(reviewer)
+                await review_session.flush()
+                reviewer_ids.append(reviewer.id)
+
+            # Get all product IDs
+            result = await review_session.execute(
+                select(Product.id).where(Product.is_active == True)
+            )
+            product_ids = [row[0] for row in result.all()]
+
+            # Add 2-4 reviews per product
+            review_count = 0
+            for pid in product_ids:
+                num_reviews = random.randint(2, 4)
+                reviewers = random.sample(reviewer_ids, min(num_reviews, len(reviewer_ids)))
+                for uid in reviewers:
+                    review = Review(
+                        product_id=pid,
+                        user_id=uid,
+                        rating=random.choices([5, 4, 3, 4, 5], weights=[30, 30, 15, 15, 10])[0],
+                        title=random.choice(REVIEW_TITLES),
+                        comment=random.choice(REVIEW_COMMENTS),
+                    )
+                    review_session.add(review)
+                    review_count += 1
+
+            await review_session.commit()
+            print(f"✅ Seeded {review_count} reviews from {len(reviewer_ids)} users")
 
         print(
             f"✅ Seeded {len(SEED_DATA)} brands, "

@@ -73,7 +73,7 @@ async def get_order_detail(
             id=item.id,
             product_id=item.product_id,
             product_name=item.product.name if item.product else "Unknown Product",
-            product_image=item.product.thumbnail_url or item.product.image_url if item.product else None,
+            product_image=(item.product.thumbnail_url or item.product.image_url) if item.product else None,
             quantity=item.quantity,
             unit_price=item.unit_price,
             total_price=item.total_price,

@@ -11,6 +11,7 @@ import {
 import { useParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useCartStore } from "../store/cartStore";
+import { useUserStore } from "../store/userStore";
 import SEOHead from "../components/SEOHead";
 import Breadcrumbs from "../components/Breadcrumbs";
 import ProductImage from "../components/ProductImage";
@@ -19,6 +20,21 @@ import { LinkButton } from "../components/LinkButton";
 const MotionBox = motion.create(Box);
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+
+interface ReviewData {
+  id: number;
+  rating: number;
+  title: string;
+  comment: string | null;
+  user_name: string;
+  created_at: string;
+}
+
+interface ReviewStats {
+  avg_rating: number;
+  total_count: number;
+  distribution: Record<number, number>;
+}
 
 interface VehicleBrief {
   id: number;
@@ -41,6 +57,7 @@ interface ProductDetail {
   is_active: boolean;
   available_colors: string[];
   available_sizes: string[];
+  color_images: Record<string, string>;
   compatible_vehicles: VehicleBrief[];
 }
 
@@ -79,6 +96,7 @@ const getSwatchColor = (name: string): string =>
 const ProductDetailPage: React.FC = () => {
   const { productId } = useParams<{ productId: string }>();
   const addItem = useCartStore((state) => state.addItem);
+  const { user, token } = useUserStore();
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +107,14 @@ const ProductDetailPage: React.FC = () => {
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [showSelectionHint, setShowSelectionHint] = useState(false);
+
+  // Reviews state
+  const [reviews, setReviews] = useState<ReviewData[]>([]);
+  const [reviewStats, setReviewStats] = useState<ReviewStats | null>(null);
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [reviewForm, setReviewForm] = useState({ rating: 5, title: "", comment: "" });
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!productId) return;
@@ -109,6 +135,18 @@ const ProductDetailPage: React.FC = () => {
         setError(err.message);
         setLoading(false);
       });
+  }, [productId]);
+
+  // Fetch reviews
+  useEffect(() => {
+    if (!productId) return;
+    fetch(`${API_BASE_URL}/reviews/${productId}`)
+      .then((r) => r.json())
+      .then((data) => {
+        setReviews(data.reviews || []);
+        setReviewStats(data.stats || null);
+      })
+      .catch(() => {});
   }, [productId]);
 
   if (loading) {
@@ -222,7 +260,7 @@ const ProductDetailPage: React.FC = () => {
                 transition="transform 0.5s ease"
               >
                 <ProductImage
-                  src={product.image_url}
+                  src={(selectedColor && product.color_images[selectedColor]) || product.image_url}
                   alt={product.name}
                   height="420px"
                 />
@@ -549,6 +587,195 @@ const ProductDetailPage: React.FC = () => {
               </SimpleGrid>
             </Box>
           )}
+
+          {/* Reviews Section */}
+          <Box mt={12} mb={8}>
+            <HStack justify="space-between" mb={6} flexWrap="wrap" gap={2}>
+              <Text fontSize="xl" fontWeight="700" color="gray.900">
+                ⭐ Customer Reviews {reviewStats ? `(${reviewStats.total_count})` : ""}
+              </Text>
+              {user && token && (
+                <Button
+                  size="sm"
+                  bg="#f97316"
+                  color="white"
+                  borderRadius="lg"
+                  _hover={{ bg: "#ea580c" }}
+                  onClick={() => setShowReviewForm(!showReviewForm)}
+                >
+                  {showReviewForm ? "Cancel" : "Write a Review"}
+                </Button>
+              )}
+            </HStack>
+
+            {/* Rating Summary */}
+            {reviewStats && reviewStats.total_count > 0 && (
+              <HStack gap={8} mb={6} flexWrap="wrap" align="start">
+                <VStack gap={1} align="center" minW="100px">
+                  <Text fontSize="4xl" fontWeight="800" color="gray.900">
+                    {reviewStats.avg_rating}
+                  </Text>
+                  <HStack gap={0.5}>
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <Text key={s} fontSize="lg" color={s <= Math.round(reviewStats.avg_rating) ? "#f59e0b" : "gray.300"}>
+                        ★
+                      </Text>
+                    ))}
+                  </HStack>
+                  <Text fontSize="xs" color="gray.500">
+                    {reviewStats.total_count} {reviewStats.total_count === 1 ? "review" : "reviews"}
+                  </Text>
+                </VStack>
+
+                <VStack gap={1} flex={1} maxW="300px" align="stretch">
+                  {[5, 4, 3, 2, 1].map((star) => {
+                    const count = reviewStats.distribution[star] || 0;
+                    const pct = reviewStats.total_count > 0 ? (count / reviewStats.total_count) * 100 : 0;
+                    return (
+                      <HStack key={star} gap={2}>
+                        <Text fontSize="xs" color="gray.600" w="16px">{star}★</Text>
+                        <Box flex={1} h="8px" bg="gray.100" borderRadius="full" overflow="hidden">
+                          <Box h="100%" bg="#f59e0b" borderRadius="full" w={`${pct}%`} transition="width 0.3s" />
+                        </Box>
+                        <Text fontSize="xs" color="gray.500" w="24px" textAlign="right">{count}</Text>
+                      </HStack>
+                    );
+                  })}
+                </VStack>
+              </HStack>
+            )}
+
+            {/* Write Review Form */}
+            {showReviewForm && (
+              <Box bg="gray.50" p={5} borderRadius="xl" border="1px solid" borderColor="gray.200" mb={6}>
+                <VStack gap={3} align="stretch">
+                  <Box>
+                    <Text fontSize="sm" fontWeight="600" color="gray.700" mb={1}>Rating</Text>
+                    <HStack gap={1}>
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Box
+                          key={s}
+                          as="button"
+                          onClick={() => setReviewForm({ ...reviewForm, rating: s })}
+                          cursor="pointer"
+                          _hover={{ transform: "scale(1.2)" }}
+                          transition="transform 0.15s"
+                        >
+                          <Text fontSize="2xl" color={s <= reviewForm.rating ? "#f59e0b" : "gray.300"}>
+                            ★
+                          </Text>
+                        </Box>
+                      ))}
+                    </HStack>
+                  </Box>
+                  <Box>
+                    <Text fontSize="sm" fontWeight="600" color="gray.700" mb={1}>Title</Text>
+                    <Box
+                      as="input"
+                      w="100%"
+                      px={3}
+                      py={2}
+                      borderRadius="lg"
+                      border="1px solid"
+                      borderColor="gray.300"
+                      fontSize="sm"
+                      placeholder="e.g. Excellent quality!"
+                      value={reviewForm.title}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setReviewForm({ ...reviewForm, title: e.target.value })}
+                    />
+                  </Box>
+                  <Box>
+                    <Text fontSize="sm" fontWeight="600" color="gray.700" mb={1}>Comment (optional)</Text>
+                    <Box
+                      as="textarea"
+                      w="100%"
+                      px={3}
+                      py={2}
+                      borderRadius="lg"
+                      border="1px solid"
+                      borderColor="gray.300"
+                      fontSize="sm"
+                      placeholder="Share your experience..."
+                      rows={3}
+                      value={reviewForm.comment}
+                      onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReviewForm({ ...reviewForm, comment: e.target.value })}
+                    />
+                  </Box>
+                  {reviewError && <Text fontSize="xs" color="red.500">{reviewError}</Text>}
+                  <Button
+                    size="sm"
+                    bg="#f97316"
+                    color="white"
+                    alignSelf="flex-start"
+                    borderRadius="lg"
+                    _hover={{ bg: "#ea580c" }}
+                    disabled={submittingReview || !reviewForm.title.trim()}
+                    onClick={async () => {
+                      setSubmittingReview(true);
+                      setReviewError(null);
+                      try {
+                        const res = await fetch(`${API_BASE_URL}/reviews/${productId}`, {
+                          method: "POST",
+                          headers: {
+                            "Content-Type": "application/json",
+                            Authorization: `Bearer ${token}`,
+                          },
+                          body: JSON.stringify(reviewForm),
+                        });
+                        if (!res.ok) {
+                          const err = await res.json();
+                          throw new Error(err.detail || "Failed to submit review");
+                        }
+                        const newReview = await res.json();
+                        setReviews((prev) => [newReview, ...prev]);
+                        setReviewStats((prev) => prev ? {
+                          ...prev,
+                          total_count: prev.total_count + 1,
+                          avg_rating: Math.round(((prev.avg_rating * prev.total_count) + reviewForm.rating) / (prev.total_count + 1) * 10) / 10,
+                          distribution: { ...prev.distribution, [reviewForm.rating]: (prev.distribution[reviewForm.rating] || 0) + 1 },
+                        } : null);
+                        setShowReviewForm(false);
+                        setReviewForm({ rating: 5, title: "", comment: "" });
+                      } catch (e: unknown) {
+                        setReviewError(e instanceof Error ? e.message : "Failed to submit review");
+                      }
+                      setSubmittingReview(false);
+                    }}
+                  >
+                    {submittingReview ? "Submitting..." : "Submit Review"}
+                  </Button>
+                </VStack>
+              </Box>
+            )}
+
+            {/* Review Cards */}
+            {reviews.length === 0 ? (
+              <Box bg="gray.50" p={8} borderRadius="xl" textAlign="center" border="1px solid" borderColor="gray.200">
+                <Text color="gray.500">No reviews yet. Be the first to review this product!</Text>
+              </Box>
+            ) : (
+              <VStack gap={3} align="stretch">
+                {reviews.map((rev) => (
+                  <Box key={rev.id} bg="gray.50" p={4} borderRadius="xl" border="1px solid" borderColor="gray.200">
+                    <HStack justify="space-between" mb={2}>
+                      <VStack align="start" gap={0}>
+                        <HStack gap={1}>
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Text key={s} fontSize="sm" color={s <= rev.rating ? "#f59e0b" : "gray.300"}>★</Text>
+                          ))}
+                          <Text fontSize="sm" fontWeight="700" color="gray.800" ml={1}>{rev.title}</Text>
+                        </HStack>
+                        <Text fontSize="xs" color="gray.500">
+                          by {rev.user_name} · {new Date(rev.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                        </Text>
+                      </VStack>
+                    </HStack>
+                    {rev.comment && <Text fontSize="sm" color="gray.600" lineHeight="1.7">{rev.comment}</Text>}
+                  </Box>
+                ))}
+              </VStack>
+            )}
+          </Box>
         </Container>
       </Box>
 

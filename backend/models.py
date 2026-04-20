@@ -47,6 +47,7 @@ class User(SQLModel, table=True):
     first_name: str = Field(max_length=100)
     last_name: str = Field(max_length=100)
     password_hash: str = Field(max_length=255)
+    is_admin: bool = Field(default=False)
 
     # Default shipping address
     default_address: Optional[str] = Field(default=None, max_length=500)
@@ -61,6 +62,7 @@ class User(SQLModel, table=True):
     # Relationships
     orders: List["Order"] = Relationship(back_populates="user", cascade_delete=True)
     cart_items: List["CartItem"] = Relationship(back_populates="user", cascade_delete=True)
+    reviews: List["Review"] = Relationship(back_populates="user", cascade_delete=True)
 
     @field_validator("email")
     @classmethod
@@ -151,6 +153,7 @@ class Product(SQLModel, table=True):
     # Color & Size options (stored as JSON arrays)
     available_colors: Optional[str] = Field(default=None, max_length=500)  # e.g. '["Black","Silver"]'
     available_sizes: Optional[str] = Field(default=None, max_length=500)   # e.g. '["Universal"]'
+    color_images: Optional[str] = Field(default=None, max_length=2000)    # e.g. '{"Black": "/url1", "Silver": "/url2"}'
 
     is_active: bool = Field(default=True, index=True)
     # BUG FIX #10: Replace deprecated datetime.utcnow() with datetime.now(timezone.utc)
@@ -163,6 +166,7 @@ class Product(SQLModel, table=True):
         link_model=ProductVehicleModel
     )
     order_items: List["OrderItem"] = Relationship(back_populates="product", cascade_delete=True)
+    reviews: List["Review"] = Relationship(back_populates="product", cascade_delete=True)
 
     @property
     def colors_list(self) -> list[str]:
@@ -183,6 +187,16 @@ class Product(SQLModel, table=True):
             return json.loads(self.available_sizes)
         except (json.JSONDecodeError, TypeError):
             return []
+
+    @property
+    def color_images_dict(self) -> dict[str, str]:
+        """Parse color_images JSON string into dict"""
+        if not self.color_images:
+            return {}
+        try:
+            return json.loads(self.color_images)
+        except (json.JSONDecodeError, TypeError):
+            return {}
 
 
 # ============================================================================
@@ -264,6 +278,21 @@ class Payment(SQLModel, table=True):
     order: Order = Relationship(back_populates="payment")
 
 
+class Review(SQLModel, table=True):
+    """Product review by a user"""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    product_id: int = Field(foreign_key="product.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    rating: int = Field(ge=1, le=5)  # 1-5 stars
+    title: str = Field(max_length=200)
+    comment: Optional[str] = Field(default=None, max_length=1000)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), index=True)
+
+    # Relationships
+    product: Product = Relationship(back_populates="reviews")
+    user: User = Relationship(back_populates="reviews")
+
+
 # ============================================================================
 # REQUEST/RESPONSE SCHEMAS
 # ============================================================================
@@ -297,6 +326,7 @@ class ProductRead(SQLModel):
     is_active: bool
     available_colors: list[str] = []
     available_sizes: list[str] = []
+    color_images: dict[str, str] = {}
 
 
 class RazorpayOrderRequest(SQLModel):
@@ -378,6 +408,7 @@ class UserRead(SQLModel):
     phone: str
     first_name: str
     last_name: str
+    is_admin: bool = False
 
 
 class CartItemRequest(SQLModel):
@@ -435,6 +466,7 @@ class ProductDetailRead(SQLModel):
     created_at: datetime
     available_colors: list[str] = []
     available_sizes: list[str] = []
+    color_images: dict[str, str] = {}
     compatible_vehicles: List[VehicleModelBrief] = []
 
 
@@ -538,4 +570,101 @@ class CategoryInfo(SQLModel):
     name: str
     slug: str
     product_count: int
+
+
+# ============================================================================
+# ADMIN SCHEMAS
+# ============================================================================
+
+class AdminProductCreate(SQLModel):
+    """Request: create a new product from admin panel"""
+    name: str = Field(max_length=255)
+    description: Optional[str] = Field(default=None, max_length=2000)
+    price: float = Field(gt=0)
+    category: str = Field(max_length=100)
+    sku: str = Field(max_length=50)
+    quantity_in_stock: int = Field(default=0, ge=0)
+    image_url: Optional[str] = Field(default=None, max_length=500)
+    thumbnail_url: Optional[str] = Field(default=None, max_length=500)
+    available_colors: Optional[List[str]] = None
+    available_sizes: Optional[List[str]] = None
+    color_images: Optional[dict[str, str]] = None
+    vehicle_model_ids: Optional[List[int]] = None
+
+
+class AdminProductUpdate(SQLModel):
+    """Request: update an existing product from admin panel"""
+    name: Optional[str] = Field(default=None, max_length=255)
+    description: Optional[str] = Field(default=None, max_length=2000)
+    price: Optional[float] = Field(default=None, gt=0)
+    category: Optional[str] = Field(default=None, max_length=100)
+    sku: Optional[str] = Field(default=None, max_length=50)
+    quantity_in_stock: Optional[int] = Field(default=None, ge=0)
+    image_url: Optional[str] = Field(default=None, max_length=500)
+    thumbnail_url: Optional[str] = Field(default=None, max_length=500)
+    available_colors: Optional[List[str]] = None
+    available_sizes: Optional[List[str]] = None
+    color_images: Optional[dict[str, str]] = None
+    is_active: Optional[bool] = None
+    vehicle_model_ids: Optional[List[int]] = None
+
+
+class AdminProductRead(SQLModel):
+    """Response: product info for admin panel (includes stock & inactive)"""
+    id: int
+    product_id: str
+    name: str
+    description: Optional[str] = None
+    price: float
+    quantity_in_stock: int
+    category: str
+    image_url: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    sku: str
+    is_active: bool
+    available_colors: list[str] = []
+    available_sizes: list[str] = []
+    color_images: dict[str, str] = {}
+    created_at: datetime
+    updated_at: datetime
+
+
+class AdminDashboardStats(SQLModel):
+    """Response: admin dashboard statistics"""
+    total_products: int
+    active_products: int
+    low_stock_count: int
+    out_of_stock_count: int
+    total_orders: int
+    total_revenue: float
+    categories_count: int
+
+
+class StockUpdateRequest(SQLModel):
+    """Request: update product stock quantity"""
+    quantity: int = Field(ge=0)
+
+
+class ReviewCreate(SQLModel):
+    """Request: create a product review"""
+    rating: int = Field(ge=1, le=5)
+    title: str = Field(max_length=200)
+    comment: Optional[str] = Field(default=None, max_length=1000)
+
+
+class ReviewRead(SQLModel):
+    """Response: product review with user info"""
+    id: int
+    rating: int
+    title: str
+    comment: Optional[str] = None
+    user_name: str
+    created_at: datetime
+
+
+class ReviewStats(SQLModel):
+    """Response: review aggregate stats for a product"""
+    avg_rating: float
+    total_count: int
+    distribution: dict[int, int]  # {5: 10, 4: 5, 3: 2, 2: 1, 1: 0}
 

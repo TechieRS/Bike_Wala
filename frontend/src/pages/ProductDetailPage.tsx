@@ -1,6 +1,6 @@
 /**
  * ProductDetailPage (PDP)
- * Full product detail with images, pricing, compatibility, and add-to-cart.
+ * Full product detail with images, pricing, color/size selectors, compatibility, and add-to-cart.
  */
 
 import React, { useEffect, useState } from "react";
@@ -39,11 +39,42 @@ interface ProductDetail {
   thumbnail_url: string | null;
   sku: string;
   is_active: boolean;
+  available_colors: string[];
+  available_sizes: string[];
   compatible_vehicles: VehicleBrief[];
 }
 
 const DISCOUNT_PERCENT = 20;
 const DISCOUNT_MULTIPLIER = 1.25;
+
+/** Map color names to CSS values for swatches */
+const COLOR_SWATCH_MAP: Record<string, string> = {
+  "Black": "#1a1a1a",
+  "Matte Black": "#2d2d2d",
+  "Carbon Black": "#1c1c1c",
+  "Gunmetal Grey": "#5a5a5a",
+  "Silver": "#c0c0c0",
+  "Chrome": "#d4d4d8",
+  "Titanium Grey": "#8a8a8a",
+  "Red": "#dc2626",
+  "Gloss Red": "#ef4444",
+  "Orange": "#f97316",
+  "Gold": "#d4a017",
+  "Blue": "#2563eb",
+  "White": "#f5f5f5",
+  "Gloss White": "#ffffff",
+  "Gloss Black": "#0a0a0a",
+  "Yellow": "#eab308",
+  "Olive Green": "#556b2f",
+  "Grey": "#9ca3af",
+  "Smoked": "#4a4a4a",
+  "Clear": "#e5e7eb",
+  "Dark Tint": "#374151",
+  "Iridium": "#6366f1",
+};
+
+const getSwatchColor = (name: string): string =>
+  COLOR_SWATCH_MAP[name] || "#9ca3af";
 
 const ProductDetailPage: React.FC = () => {
   const { productId } = useParams<{ productId: string }>();
@@ -53,6 +84,11 @@ const ProductDetailPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [addedToCart, setAddedToCart] = useState(false);
   const [imageHovered, setImageHovered] = useState(false);
+
+  // Color & Size selection state
+  const [selectedColor, setSelectedColor] = useState<string | null>(null);
+  const [selectedSize, setSelectedSize] = useState<string | null>(null);
+  const [showSelectionHint, setShowSelectionHint] = useState(false);
 
   useEffect(() => {
     if (!productId) return;
@@ -64,6 +100,9 @@ const ProductDetailPage: React.FC = () => {
       })
       .then((data) => {
         setProduct(data);
+        // Auto-select if only one option
+        if (data.available_colors?.length === 1) setSelectedColor(data.available_colors[0]);
+        if (data.available_sizes?.length === 1) setSelectedSize(data.available_sizes[0]);
         setLoading(false);
       })
       .catch((err) => {
@@ -95,16 +134,28 @@ const ProductDetailPage: React.FC = () => {
   const isOutOfStock = product.quantity_in_stock <= 0;
   const categorySlug = product.category.toLowerCase().replace(/ /g, "-");
 
+  const hasColors = product.available_colors.length > 0;
+  const hasSizes = product.available_sizes.length > 0;
+  const needsColorSelection = hasColors && product.available_colors.length > 1 && !selectedColor;
+  const needsSizeSelection = hasSizes && product.available_sizes.length > 1 && !selectedSize;
+  const canAddToCart = !isOutOfStock && !needsColorSelection && !needsSizeSelection;
+
   const handleAddToCart = () => {
-    if (isOutOfStock) return;
+    if (!canAddToCart) {
+      setShowSelectionHint(true);
+      return;
+    }
     addItem({
       id: product.id,
       product_id: product.product_id,
       name: product.name,
       price: product.price,
       image_url: product.thumbnail_url || product.image_url || "",
+      selected_color: selectedColor,
+      selected_size: selectedSize,
     });
     setAddedToCart(true);
+    setShowSelectionHint(false);
     setTimeout(() => setAddedToCart(false), 2000);
   };
 
@@ -269,6 +320,121 @@ const ProductDetailPage: React.FC = () => {
                 </Text>
               </HStack>
 
+              {/* ===== COLOR SELECTOR ===== */}
+              {hasColors && (
+                <Box>
+                  <HStack mb={2} gap={2}>
+                    <Text fontSize="sm" fontWeight="700" color="gray.700">
+                      Color
+                    </Text>
+                    {selectedColor && (
+                      <Text fontSize="sm" color="gray.500" fontWeight="500">
+                        — {selectedColor}
+                      </Text>
+                    )}
+                  </HStack>
+                  <HStack gap={3} flexWrap="wrap">
+                    {product.available_colors.map((color) => {
+                      const isSelected = selectedColor === color;
+                      const swatchColor = getSwatchColor(color);
+                      const isLight = ["White", "Gloss White", "Clear", "Silver"].includes(color);
+                      return (
+                        <Box
+                          key={color}
+                          as="button"
+                          aria-label={`Select color: ${color}`}
+                          onClick={() => {
+                            setSelectedColor(color);
+                            setShowSelectionHint(false);
+                          }}
+                          w="40px"
+                          h="40px"
+                          borderRadius="full"
+                          bg={swatchColor}
+                          border={isSelected ? "3px solid" : "2px solid"}
+                          borderColor={isSelected ? "#f97316" : isLight ? "gray.300" : "transparent"}
+                          outline={isSelected ? "2px solid #f97316" : "none"}
+                          outlineOffset="2px"
+                          cursor="pointer"
+                          transition="all 0.2s ease"
+                          _hover={{
+                            transform: "scale(1.15)",
+                            boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
+                          }}
+                          title={color}
+                          position="relative"
+                        >
+                          {isSelected && (
+                            <Text
+                              position="absolute"
+                              top="50%"
+                              left="50%"
+                              transform="translate(-50%, -50%)"
+                              fontSize="sm"
+                              fontWeight="800"
+                              color={isLight ? "gray.800" : "white"}
+                              lineHeight="1"
+                            >
+                              ✓
+                            </Text>
+                          )}
+                        </Box>
+                      );
+                    })}
+                  </HStack>
+                  {showSelectionHint && needsColorSelection && (
+                    <Text fontSize="xs" color="red.500" mt={1} fontWeight="600">
+                      Please select a color
+                    </Text>
+                  )}
+                </Box>
+              )}
+
+              {/* ===== SIZE SELECTOR ===== */}
+              {hasSizes && product.available_sizes.length > 1 && (
+                <Box>
+                  <Text fontSize="sm" fontWeight="700" color="gray.700" mb={2}>
+                    Size
+                  </Text>
+                  <HStack gap={2} flexWrap="wrap">
+                    {product.available_sizes.map((size) => {
+                      const isSelected = selectedSize === size;
+                      return (
+                        <Button
+                          key={size}
+                          size="sm"
+                          variant={isSelected ? "solid" : "outline"}
+                          bg={isSelected ? "#f97316" : "transparent"}
+                          color={isSelected ? "white" : "gray.700"}
+                          borderColor={isSelected ? "#f97316" : "gray.300"}
+                          borderRadius="lg"
+                          fontWeight="600"
+                          fontSize="sm"
+                          px={5}
+                          h="38px"
+                          _hover={{
+                            bg: isSelected ? "#ea580c" : "orange.50",
+                            borderColor: "#f97316",
+                          }}
+                          transition="all 0.2s ease"
+                          onClick={() => {
+                            setSelectedSize(size);
+                            setShowSelectionHint(false);
+                          }}
+                        >
+                          {size}
+                        </Button>
+                      );
+                    })}
+                  </HStack>
+                  {showSelectionHint && needsSizeSelection && (
+                    <Text fontSize="xs" color="red.500" mt={1} fontWeight="600">
+                      Please select a size
+                    </Text>
+                  )}
+                </Box>
+              )}
+
               {/* Description */}
               {product.description && (
                 <Box>
@@ -306,6 +472,8 @@ const ProductDetailPage: React.FC = () => {
                       ? "Out of Stock"
                       : addedToCart
                       ? "✓ Added to Cart!"
+                      : (needsColorSelection || needsSizeSelection)
+                      ? "Select Options & Add to Cart"
                       : "Add to Cart"}
                   </Button>
                 </MotionBox>

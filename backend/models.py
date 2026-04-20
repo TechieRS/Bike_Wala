@@ -8,6 +8,7 @@ from typing import Optional, List
 from enum import Enum
 import uuid
 import re
+import json
 
 from sqlmodel import SQLModel, Field, Relationship, Column, String
 from sqlalchemy import Enum as SQLEnum
@@ -90,6 +91,8 @@ class CartItem(SQLModel, table=True):
     user_id: int = Field(foreign_key="user.id", index=True)
     product_id: int = Field(foreign_key="product.id", index=True)
     quantity: int = Field(default=1, ge=1)
+    selected_color: Optional[str] = Field(default=None, max_length=50)
+    selected_size: Optional[str] = Field(default=None, max_length=20)
 
     user: "User" = Relationship(back_populates="cart_items")
     product: "Product" = Relationship()
@@ -145,6 +148,10 @@ class Product(SQLModel, table=True):
     category: str = Field(max_length=100, index=True)  # e.g., "Engine Parts", "Accessories"
     sku: str = Field(unique=True, index=True, max_length=50)
 
+    # Color & Size options (stored as JSON arrays)
+    available_colors: Optional[str] = Field(default=None, max_length=500)  # e.g. '["Black","Silver"]'
+    available_sizes: Optional[str] = Field(default=None, max_length=500)   # e.g. '["Universal"]'
+
     is_active: bool = Field(default=True, index=True)
     # BUG FIX #10: Replace deprecated datetime.utcnow() with datetime.now(timezone.utc)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -156,6 +163,26 @@ class Product(SQLModel, table=True):
         link_model=ProductVehicleModel
     )
     order_items: List["OrderItem"] = Relationship(back_populates="product", cascade_delete=True)
+
+    @property
+    def colors_list(self) -> list[str]:
+        """Parse available_colors JSON string into list"""
+        if not self.available_colors:
+            return []
+        try:
+            return json.loads(self.available_colors)
+        except (json.JSONDecodeError, TypeError):
+            return []
+
+    @property
+    def sizes_list(self) -> list[str]:
+        """Parse available_sizes JSON string into list"""
+        if not self.available_sizes:
+            return []
+        try:
+            return json.loads(self.available_sizes)
+        except (json.JSONDecodeError, TypeError):
+            return []
 
 
 # ============================================================================
@@ -200,6 +227,9 @@ class OrderItem(SQLModel, table=True):
     quantity: int = Field(gt=0)
     unit_price: float = Field(gt=0)
     total_price: float = Field(gt=0)
+
+    selected_color: Optional[str] = Field(default=None, max_length=50)
+    selected_size: Optional[str] = Field(default=None, max_length=20)
 
     # Relationships
     order: Order = Relationship(back_populates="items")
@@ -265,6 +295,8 @@ class ProductRead(SQLModel):
     thumbnail_url: Optional[str] = None
     sku: str
     is_active: bool
+    available_colors: list[str] = []
+    available_sizes: list[str] = []
 
 
 class RazorpayOrderRequest(SQLModel):
@@ -352,6 +384,8 @@ class CartItemRequest(SQLModel):
     """Request: add/update cart item"""
     product_id: int
     quantity: int = 1
+    selected_color: Optional[str] = None
+    selected_size: Optional[str] = None
 
 
 class CartItemRead(SQLModel):
@@ -362,6 +396,8 @@ class CartItemRead(SQLModel):
     product_price: float
     product_image: Optional[str] = None
     quantity: int
+    selected_color: Optional[str] = None
+    selected_size: Optional[str] = None
 
 
 class PaymentVerifyRequest(SQLModel):
@@ -397,6 +433,8 @@ class ProductDetailRead(SQLModel):
     sku: str
     is_active: bool
     created_at: datetime
+    available_colors: list[str] = []
+    available_sizes: list[str] = []
     compatible_vehicles: List[VehicleModelBrief] = []
 
 
@@ -409,6 +447,8 @@ class OrderItemRead(SQLModel):
     quantity: int
     unit_price: float
     total_price: float
+    selected_color: Optional[str] = None
+    selected_size: Optional[str] = None
 
 
 class PaymentRead(SQLModel):

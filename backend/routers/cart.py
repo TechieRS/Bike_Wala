@@ -37,6 +37,8 @@ async def get_cart(
             product_price=ci.product.price,
             product_image=ci.product.thumbnail_url or ci.product.image_url,
             quantity=ci.quantity,
+            selected_color=ci.selected_color,
+            selected_size=ci.selected_size,
         ))
 
     return {"items": [i.model_dump() for i in items]}
@@ -67,13 +69,21 @@ async def add_to_cart(
             detail=f"Only {product.quantity_in_stock} items available in stock"
         )
 
-    # Check if already in cart
-    result = await session.execute(
-        sa_select(CartItem).where(
-            CartItem.user_id == user.id,
-            CartItem.product_id == payload.product_id,
-        )
+    # Check if already in cart (unique by product + color + size)
+    existing_query = sa_select(CartItem).where(
+        CartItem.user_id == user.id,
+        CartItem.product_id == payload.product_id,
     )
+    if payload.selected_color:
+        existing_query = existing_query.where(CartItem.selected_color == payload.selected_color)
+    else:
+        existing_query = existing_query.where(CartItem.selected_color.is_(None))
+    if payload.selected_size:
+        existing_query = existing_query.where(CartItem.selected_size == payload.selected_size)
+    else:
+        existing_query = existing_query.where(CartItem.selected_size.is_(None))
+
+    result = await session.execute(existing_query)
     existing = result.scalar_one_or_none()
 
     if existing:
@@ -96,6 +106,8 @@ async def add_to_cart(
             user_id=user.id,
             product_id=payload.product_id,
             quantity=payload.quantity,
+            selected_color=payload.selected_color,
+            selected_size=payload.selected_size,
         )
         session.add(item)
 
@@ -103,13 +115,7 @@ async def add_to_cart(
     await session.commit()
     # Return the CartItemRead object instead of just status
     if existing:
-        cart_item_result = await session.execute(
-            select(CartItem).where(
-                CartItem.user_id == user.id,
-                CartItem.product_id == payload.product_id,
-            )
-        )
-        cart_item = cart_item_result.scalar_one_or_none()
+        cart_item = existing
     else:
         cart_item = item
 
@@ -122,6 +128,8 @@ async def add_to_cart(
         product_price=product.price,
         product_image=product.thumbnail_url or product.image_url,
         quantity=cart_item.quantity,
+        selected_color=cart_item.selected_color,
+        selected_size=cart_item.selected_size,
     ).model_dump()
 
 

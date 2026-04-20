@@ -77,6 +77,8 @@ async def get_order_detail(
             quantity=item.quantity,
             unit_price=item.unit_price,
             total_price=item.total_price,
+            selected_color=item.selected_color,
+            selected_size=item.selected_size,
         ))
 
     # Build payment info

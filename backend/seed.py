@@ -5,6 +5,7 @@ Run: python seed.py
 
 import asyncio
 import random
+import json
 from sqlmodel import SQLModel
 from database import engine, async_session
 from models import Brand, VehicleModel, Product, ProductVehicleModel
@@ -88,6 +89,8 @@ PRODUCTS = [
         "category": "Crash Guard",
         "sku": "CG-SS-001",
         "quantity_in_stock": 45,
+        "available_colors": json.dumps(["Silver", "Matte Black"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Crash Guard — Matte Black Mild Steel",
@@ -96,6 +99,8 @@ PRODUCTS = [
         "category": "Crash Guard",
         "sku": "CG-MS-002",
         "quantity_in_stock": 62,
+        "available_colors": json.dumps(["Matte Black", "Gunmetal Grey"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Crash Guard with Slider — CNC Delrin",
@@ -104,6 +109,8 @@ PRODUCTS = [
         "category": "Crash Guard",
         "sku": "CG-DL-003",
         "quantity_in_stock": 18,
+        "available_colors": json.dumps(["Black", "Silver", "Red"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Adventure Crash Guard — Heavy Duty",
@@ -112,6 +119,8 @@ PRODUCTS = [
         "category": "Crash Guard",
         "sku": "CG-HD-004",
         "quantity_in_stock": 12,
+        "available_colors": json.dumps(["Matte Black", "Silver"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
 
     # --- Fog Lights (4) ---
@@ -122,6 +131,8 @@ PRODUCTS = [
         "category": "Fog Lights",
         "sku": "FL-LED-001",
         "quantity_in_stock": 55,
+        "available_colors": json.dumps(["White", "Yellow"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Mini Fog Lights — Yellow Lens (Pair)",
@@ -130,6 +141,8 @@ PRODUCTS = [
         "category": "Fog Lights",
         "sku": "FL-YL-002",
         "quantity_in_stock": 80,
+        "available_colors": json.dumps(["Yellow"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Projector Fog Lights — Bi-LED (Pair)",
@@ -138,6 +151,8 @@ PRODUCTS = [
         "category": "Fog Lights",
         "sku": "FL-BI-003",
         "quantity_in_stock": 28,
+        "available_colors": json.dumps(["White", "Yellow", "Blue"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Auxiliary Light Bar — 120W",
@@ -146,6 +161,8 @@ PRODUCTS = [
         "category": "Fog Lights",
         "sku": "FL-BAR-004",
         "quantity_in_stock": 8,
+        "available_colors": json.dumps(["Black"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
 
     # --- Top Box (4) ---
@@ -156,6 +173,8 @@ PRODUCTS = [
         "category": "Top Box",
         "sku": "TB-AL-001",
         "quantity_in_stock": 22,
+        "available_colors": json.dumps(["Silver", "Matte Black"]),
+        "available_sizes": json.dumps(["45L"]),
     },
     {
         "name": "Aluminum Top Box 36L — Compact",
@@ -164,6 +183,8 @@ PRODUCTS = [
         "category": "Top Box",
         "sku": "TB-AL-002",
         "quantity_in_stock": 30,
+        "available_colors": json.dumps(["Silver", "Black"]),
+        "available_sizes": json.dumps(["36L"]),
     },
     {
         "name": "Aluminum Top Box 55L — Touring",
@@ -172,6 +193,8 @@ PRODUCTS = [
         "category": "Top Box",
         "sku": "TB-AL-003",
         "quantity_in_stock": 10,
+        "available_colors": json.dumps(["Silver", "Matte Black"]),
+        "available_sizes": json.dumps(["55L"]),
     },
     {
         "name": "ABS Top Box 42L — Gloss Finish",
@@ -180,6 +203,8 @@ PRODUCTS = [
         "category": "Top Box",
         "sku": "TB-ABS-004",
         "quantity_in_stock": 40,
+        "available_colors": json.dumps(["Gloss Black", "Gloss White", "Gloss Red"]),
+        "available_sizes": json.dumps(["42L"]),
     },
 
     # --- Frame Slider (4) ---
@@ -190,6 +215,8 @@ PRODUCTS = [
         "category": "Frame Slider",
         "sku": "FS-CNC-001",
         "quantity_in_stock": 70,
+        "available_colors": json.dumps(["Black", "Red", "Orange"]),
+        "available_sizes": json.dumps(["S", "M", "L"]),
     },
     {
         "name": "Frame Slider — Carbon Fibre Tips",
@@ -198,6 +225,8 @@ PRODUCTS = [
         "category": "Frame Slider",
         "sku": "FS-CF-002",
         "quantity_in_stock": 35,
+        "available_colors": json.dumps(["Carbon Black"]),
+        "available_sizes": json.dumps(["S", "M", "L"]),
     },
     {
         "name": "Frame Slider — Cut Style",
@@ -206,6 +235,8 @@ PRODUCTS = [
         "category": "Frame Slider",
         "sku": "FS-CT-003",
         "quantity_in_stock": 90,
+        "available_colors": json.dumps(["Black", "White", "Blue"]),
+        "available_sizes": json.dumps(["S", "M", "L"]),
     },
     {
         "name": "Frame Slider — Racing Edition",
@@ -214,6 +245,8 @@ PRODUCTS = [
         "category": "Frame Slider",
         "sku": "FS-RC-004",
         "quantity_in_stock": 15,
+        "available_colors": json.dumps(["Red", "Gold", "Black"]),
+        "available_sizes": json.dumps(["S", "M", "L"]),
     },
 
     # --- Handlebar (4) ---
@@ -224,6 +257,8 @@ PRODUCTS = [
         "category": "Handlebar",
         "sku": "HB-RSR-001",
         "quantity_in_stock": 50,
+        "available_colors": json.dumps(["Silver", "Black"]),
+        "available_sizes": json.dumps(["22mm", "28mm"]),
     },
     {
         "name": "Clip-On Handlebar Set — 7/8 inch",
@@ -232,6 +267,8 @@ PRODUCTS = [
         "category": "Handlebar",
         "sku": "HB-CL-002",
         "quantity_in_stock": 20,
+        "available_colors": json.dumps(["Black", "Gold", "Silver"]),
+        "available_sizes": json.dumps(["7/8 inch"]),
     },
     {
         "name": "Handlebar End Weights — Anti-Vibration",
@@ -240,6 +277,8 @@ PRODUCTS = [
         "category": "Handlebar",
         "sku": "HB-BW-003",
         "quantity_in_stock": 120,
+        "available_colors": json.dumps(["Black", "Red", "Gold", "Blue"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Handlebar Guard — Knuckle Protector",
@@ -248,6 +287,8 @@ PRODUCTS = [
         "category": "Handlebar",
         "sku": "HB-KG-004",
         "quantity_in_stock": 65,
+        "available_colors": json.dumps(["Black", "White", "Orange"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
 
     # --- Radiator Guard (4) ---
@@ -258,6 +299,8 @@ PRODUCTS = [
         "category": "Radiator Guard",
         "sku": "RG-SS-001",
         "quantity_in_stock": 85,
+        "available_colors": json.dumps(["Silver"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Radiator Guard — Oil Cooler Combo",
@@ -266,6 +309,8 @@ PRODUCTS = [
         "category": "Radiator Guard",
         "sku": "RG-OC-002",
         "quantity_in_stock": 40,
+        "available_colors": json.dumps(["Silver", "Black"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Radiator Guard — Black Coated Mesh",
@@ -274,6 +319,8 @@ PRODUCTS = [
         "category": "Radiator Guard",
         "sku": "RG-BK-003",
         "quantity_in_stock": 55,
+        "available_colors": json.dumps(["Black"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Radiator Guard — Titanium Grade",
@@ -282,6 +329,8 @@ PRODUCTS = [
         "category": "Radiator Guard",
         "sku": "RG-TI-004",
         "quantity_in_stock": 6,
+        "available_colors": json.dumps(["Titanium Grey"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
 
     # --- Mounts (4) ---
@@ -292,6 +341,8 @@ PRODUCTS = [
         "category": "Mounts",
         "sku": "MM-QC-001",
         "quantity_in_stock": 100,
+        "available_colors": json.dumps(["Black", "Red"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "GPS / Action Camera Mount",
@@ -300,6 +351,8 @@ PRODUCTS = [
         "category": "Mounts",
         "sku": "MM-GP-002",
         "quantity_in_stock": 75,
+        "available_colors": json.dumps(["Black"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Tank Bag Mount — Magnetic Ring",
@@ -308,6 +361,8 @@ PRODUCTS = [
         "category": "Mounts",
         "sku": "MM-TB-003",
         "quantity_in_stock": 60,
+        "available_colors": json.dumps(["Black"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Auxiliary Horn Mount Bracket",
@@ -316,6 +371,8 @@ PRODUCTS = [
         "category": "Mounts",
         "sku": "MM-HN-004",
         "quantity_in_stock": 110,
+        "available_colors": json.dumps(["Black", "Silver"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
 
     # --- Engine Guard (4) ---
@@ -326,6 +383,8 @@ PRODUCTS = [
         "category": "Engine Guard",
         "sku": "EG-AL-001",
         "quantity_in_stock": 32,
+        "available_colors": json.dumps(["Silver", "Black"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Engine Guard — Full Coverage Steel",
@@ -334,6 +393,8 @@ PRODUCTS = [
         "category": "Engine Guard",
         "sku": "EG-ST-002",
         "quantity_in_stock": 18,
+        "available_colors": json.dumps(["Matte Black"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Engine Guard — HDPE Off-Road",
@@ -342,6 +403,8 @@ PRODUCTS = [
         "category": "Engine Guard",
         "sku": "EG-HDPE-003",
         "quantity_in_stock": 25,
+        "available_colors": json.dumps(["Black", "Orange"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Sump Guard — Compact Urban",
@@ -350,6 +413,8 @@ PRODUCTS = [
         "category": "Engine Guard",
         "sku": "EG-UR-004",
         "quantity_in_stock": 48,
+        "available_colors": json.dumps(["Silver", "Black"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
 
     # --- Tail Tidy (4) ---
@@ -360,6 +425,8 @@ PRODUCTS = [
         "category": "Tail Tidy",
         "sku": "TT-SS-001",
         "quantity_in_stock": 90,
+        "available_colors": json.dumps(["Silver", "Black"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Tail Tidy — CNC Aluminum",
@@ -368,6 +435,8 @@ PRODUCTS = [
         "category": "Tail Tidy",
         "sku": "TT-CNC-002",
         "quantity_in_stock": 55,
+        "available_colors": json.dumps(["Black", "Red", "Gold"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Tail Tidy — Carbon Fibre",
@@ -376,6 +445,8 @@ PRODUCTS = [
         "category": "Tail Tidy",
         "sku": "TT-CF-003",
         "quantity_in_stock": 15,
+        "available_colors": json.dumps(["Carbon Black"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Micro Tail Tidy — Minimal Design",
@@ -384,6 +455,8 @@ PRODUCTS = [
         "category": "Tail Tidy",
         "sku": "TT-MC-004",
         "quantity_in_stock": 70,
+        "available_colors": json.dumps(["Black"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
 
     # --- Visor (4) ---
@@ -394,6 +467,8 @@ PRODUCTS = [
         "category": "Visor",
         "sku": "WS-ADJ-001",
         "quantity_in_stock": 38,
+        "available_colors": json.dumps(["Smoked", "Clear", "Dark Tint"]),
+        "available_sizes": json.dumps(["S", "M", "L"]),
     },
     {
         "name": "Touring Windshield — Clear Tall",
@@ -402,6 +477,8 @@ PRODUCTS = [
         "category": "Visor",
         "sku": "WS-CLR-002",
         "quantity_in_stock": 42,
+        "available_colors": json.dumps(["Clear"]),
+        "available_sizes": json.dumps(["S", "M", "L"]),
     },
     {
         "name": "Sport Visor — Tinted Flyscreen",
@@ -410,6 +487,8 @@ PRODUCTS = [
         "category": "Visor",
         "sku": "WS-FLY-003",
         "quantity_in_stock": 60,
+        "available_colors": json.dumps(["Dark Tint", "Smoked", "Iridium"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Windshield Extension — Clip-On",
@@ -418,6 +497,8 @@ PRODUCTS = [
         "category": "Visor",
         "sku": "WS-EXT-004",
         "quantity_in_stock": 95,
+        "available_colors": json.dumps(["Smoked", "Clear"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
 
     # --- Pannier Box (4) ---
@@ -428,6 +509,8 @@ PRODUCTS = [
         "category": "Pannier Box",
         "sku": "PB-AL-001",
         "quantity_in_stock": 14,
+        "available_colors": json.dumps(["Silver", "Matte Black"]),
+        "available_sizes": json.dumps(["36L"]),
     },
     {
         "name": "Pannier Box Set 28L (Pair) — Compact",
@@ -436,6 +519,8 @@ PRODUCTS = [
         "category": "Pannier Box",
         "sku": "PB-AL-002",
         "quantity_in_stock": 20,
+        "available_colors": json.dumps(["Silver", "Black"]),
+        "available_sizes": json.dumps(["28L"]),
     },
     {
         "name": "Pannier Mounting Rails — Universal",
@@ -444,6 +529,8 @@ PRODUCTS = [
         "category": "Pannier Box",
         "sku": "PB-RAIL-003",
         "quantity_in_stock": 30,
+        "available_colors": json.dumps(["Black", "Silver"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Soft Pannier Set (Pair) — 25L Textile",
@@ -452,6 +539,8 @@ PRODUCTS = [
         "category": "Pannier Box",
         "sku": "PB-TX-004",
         "quantity_in_stock": 50,
+        "available_colors": json.dumps(["Black", "Olive Green", "Grey"]),
+        "available_sizes": json.dumps(["25L"]),
     },
 
     # --- Saddle Stay (4) ---
@@ -462,6 +551,8 @@ PRODUCTS = [
         "category": "Saddle Stay",
         "sku": "SS-JC-001",
         "quantity_in_stock": 22,
+        "available_colors": json.dumps(["Matte Black", "Silver"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Saddle Stay — Tubular Steel",
@@ -470,6 +561,8 @@ PRODUCTS = [
         "category": "Saddle Stay",
         "sku": "SS-TB-002",
         "quantity_in_stock": 45,
+        "available_colors": json.dumps(["Black", "Chrome"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Saddle Stay — Quick Detach System",
@@ -478,6 +571,8 @@ PRODUCTS = [
         "category": "Saddle Stay",
         "sku": "SS-QD-003",
         "quantity_in_stock": 10,
+        "available_colors": json.dumps(["Matte Black"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
     {
         "name": "Saddle Stay with Pannier Rails",
@@ -486,6 +581,8 @@ PRODUCTS = [
         "category": "Saddle Stay",
         "sku": "SS-PR-004",
         "quantity_in_stock": 16,
+        "available_colors": json.dumps(["Black", "Silver"]),
+        "available_sizes": json.dumps(["Universal"]),
     },
 ]
 

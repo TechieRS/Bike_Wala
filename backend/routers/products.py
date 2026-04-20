@@ -56,6 +56,24 @@ async def get_categories(session: AsyncSession = Depends(get_session)):
     return categories
 
 
+def _product_to_read(product: Product) -> ProductRead:
+    """Convert a Product ORM object to ProductRead with parsed colors/sizes"""
+    return ProductRead(
+        id=product.id,
+        product_id=product.product_id,
+        name=product.name,
+        description=product.description,
+        price=product.price,
+        category=product.category,
+        image_url=product.image_url,
+        thumbnail_url=product.thumbnail_url,
+        sku=product.sku,
+        is_active=product.is_active,
+        available_colors=product.colors_list,
+        available_sizes=product.sizes_list,
+    )
+
+
 @router.get("/all", response_model=list[ProductRead])
 async def get_all_products(
     category: str | None = Query(None, description="Filter by category name"),
@@ -89,7 +107,7 @@ async def get_all_products(
 
     result = await session.execute(stmt)
     products = result.scalars().all()
-    return products
+    return [_product_to_read(p) for p in products]
 
 
 @router.get("/{product_id}", response_model=ProductDetailRead)
@@ -133,6 +151,8 @@ async def get_product_detail(
         sku=product.sku,
         is_active=product.is_active,
         created_at=product.created_at,
+        available_colors=product.colors_list,
+        available_sizes=product.sizes_list,
         compatible_vehicles=compatible,
     )
 
@@ -169,4 +189,4 @@ async def get_products(
 
     result = await session.execute(stmt)
     products = result.scalars().all()
-    return products
+    return [_product_to_read(p) for p in products]

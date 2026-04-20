@@ -16,7 +16,13 @@ interface CartItem {
   price: number;
   image_url: string;
   quantity: number;
+  selected_color?: string | null;
+  selected_size?: string | null;
 }
+
+/** Generate a composite key for cart uniqueness (product + color + size) */
+const cartItemKey = (id: number, color?: string | null, size?: string | null) =>
+  `${id}__${color || ""}__${size || ""}`;
 
 interface CartStore {
   items: CartItem[];
@@ -24,8 +30,8 @@ interface CartStore {
   totalAmount: number;
 
   addItem: (product: Omit<CartItem, "quantity">) => void;
-  removeItem: (productId: number) => void;
-  updateQuantity: (productId: number, quantity: number) => void;
+  removeItem: (productId: number, color?: string | null, size?: string | null) => void;
+  updateQuantity: (productId: number, quantity: number, color?: string | null, size?: string | null) => void;
   clearCart: () => void;
   syncFromServer: (token: string) => Promise<void>;
 }
@@ -74,7 +80,10 @@ export const useCartStore = create<CartStore>()(
 
         addItem: (product) => {
           const { items } = get();
-          const existingIndex = items.findIndex((i) => i.id === product.id);
+          const key = cartItemKey(product.id, product.selected_color, product.selected_size);
+          const existingIndex = items.findIndex(
+            (i) => cartItemKey(i.id, i.selected_color, i.selected_size) === key,
+          );
 
           let newItems: CartItem[];
           if (existingIndex >= 0) {
@@ -97,12 +106,17 @@ export const useCartStore = create<CartStore>()(
           syncToServer("POST", "", {
             product_id: product.id,
             quantity: 1,
+            selected_color: product.selected_color || null,
+            selected_size: product.selected_size || null,
           });
         },
 
-        removeItem: (productId) => {
+        removeItem: (productId, color, size) => {
           const { items } = get();
-          const newItems = items.filter((i) => i.id !== productId);
+          const key = cartItemKey(productId, color, size);
+          const newItems = items.filter(
+            (i) => cartItemKey(i.id, i.selected_color, i.selected_size) !== key,
+          );
           set(
             { items: newItems, ...recalcTotals(newItems) },
             false,
@@ -112,12 +126,15 @@ export const useCartStore = create<CartStore>()(
           syncToServer("DELETE", `/${productId}`);
         },
 
-        updateQuantity: (productId, quantity) => {
+        updateQuantity: (productId, quantity, color, size) => {
           const { items } = get();
+          const key = cartItemKey(productId, color, size);
           // SECURITY: Enforce quantity limits
           const MAX_QUANTITY = 100;
           if (quantity <= 0) {
-            const newItems = items.filter((i) => i.id !== productId);
+            const newItems = items.filter(
+              (i) => cartItemKey(i.id, i.selected_color, i.selected_size) !== key,
+            );
             set(
               { items: newItems, ...recalcTotals(newItems) },
               false,
@@ -129,7 +146,9 @@ export const useCartStore = create<CartStore>()(
           // Cap quantity at maximum allowed
           const safeQuantity = Math.min(quantity, MAX_QUANTITY);
           const newItems = items.map((item) =>
-            item.id === productId ? { ...item, quantity: safeQuantity } : item,
+            cartItemKey(item.id, item.selected_color, item.selected_size) === key
+              ? { ...item, quantity: safeQuantity }
+              : item,
           );
           set(
             { items: newItems, ...recalcTotals(newItems) },

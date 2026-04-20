@@ -5,7 +5,7 @@
 
 import React from "react";
 import {
-  Box, Container, Text, VStack, HStack, Button,
+  Box, Container, Text, VStack, HStack, Button, Badge,
   SimpleGrid, Separator,
 } from "@chakra-ui/react";
 import { Link } from "react-router-dom";
@@ -107,6 +107,36 @@ const CartPage: React.FC = () => {
                               {item.name}
                             </Text>
                           </Link>
+
+                          {/* Variant badges */}
+                          {(item.selected_color || item.selected_size) && (
+                            <HStack gap={2} flexWrap="wrap">
+                              {item.selected_color && (
+                                <Badge
+                                  fontSize="2xs"
+                                  px={2}
+                                  py={0.5}
+                                  borderRadius="full"
+                                  colorPalette="gray"
+                                  variant="subtle"
+                                >
+                                  {item.selected_color}
+                                </Badge>
+                              )}
+                              {item.selected_size && (
+                                <Badge
+                                  fontSize="2xs"
+                                  px={2}
+                                  py={0.5}
+                                  borderRadius="full"
+                                  colorPalette="orange"
+                                  variant="subtle"
+                                >
+                                  {item.selected_size}
+                                </Badge>
+                              )}
+                            </HStack>
+                          )}
                           <Text fontSize="md" fontWeight="700" color="gray.900">
                             ₹{item.price.toLocaleString("en-IN")}
                           </Text>
@@ -116,7 +146,7 @@ const CartPage: React.FC = () => {
                             <Button
                               size="xs"
                               variant="outline"
-                              onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                              onClick={() => updateQuantity(item.id, item.quantity - 1, item.selected_color, item.selected_size)}
                               borderRadius="full"
                               w="28px"
                               h="28px"
@@ -130,7 +160,7 @@ const CartPage: React.FC = () => {
                             <Button
                               size="xs"
                               variant="outline"
-                              onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                              onClick={() => updateQuantity(item.id, item.quantity + 1, item.selected_color, item.selected_size)}
                               borderRadius="full"
                               w="28px"
                               h="28px"
@@ -142,7 +172,7 @@ const CartPage: React.FC = () => {
                               size="xs"
                               variant="ghost"
                               color="red.500"
-                              onClick={() => removeItem(item.id)}
+                              onClick={() => removeItem(item.id, item.selected_color, item.selected_size)}
                               fontSize="xs"
                               ml={2}
                             >

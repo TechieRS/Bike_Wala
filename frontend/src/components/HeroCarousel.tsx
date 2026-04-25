@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from "react";
-import { Box, Flex, Text, Container, HStack, VStack, Image } from "@chakra-ui/react";
+import { Box, Flex, Text, Container, HStack, VStack } from "@chakra-ui/react";
 import { motion, AnimatePresence } from "framer-motion";
 
 const MotionBox = motion.create(Box);
@@ -153,22 +153,42 @@ const HeroCarousel: React.FC = () => {
                 </Flex>
               </VStack>
 
+              {/* Decorative brand visual (no external images needed) */}
               <MotionBox
                 initial={{ opacity: 0, x: 50, scale: 0.9 }}
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 transition={{ duration: 0.6, delay: 0.2 }}
-                w={{ base: "280px", md: "550px" }}
-                h={{ base: "200px", md: "400px" }}
+                w={{ base: "280px", md: "400px" }}
+                h={{ base: "200px", md: "350px" }}
                 position="relative"
+                display="flex"
+                alignItems="center"
+                justifyContent="center"
               >
-                <Image
-                  src={slide.image}
-                  alt={slide.model}
+                {/* Large brand icon/text */}
+                <Box
+                  position="absolute"
                   w="100%"
                   h="100%"
-                  objectFit="contain"
-                  filter="drop-shadow(0 20px 30px rgba(0,0,0,0.5))"
-                />
+                  borderRadius="3xl"
+                  bg="whiteAlpha.50"
+                  border="1px solid"
+                  borderColor="whiteAlpha.100"
+                  display="flex"
+                  alignItems="center"
+                  justifyContent="center"
+                  flexDirection="column"
+                  gap={3}
+                  backdropFilter="blur(8px)"
+                >
+                  <Text fontSize={{ base: "6xl", md: "8xl" }} fontWeight="900" color={slide.accent} opacity={0.3} lineHeight={1}>
+                    🏍️
+                  </Text>
+                  <Text fontSize={{ base: "2xl", md: "3xl" }} fontWeight="900" color="whiteAlpha.300" letterSpacing="-0.02em">
+                    {slide.brand}
+                  </Text>
+                  <Box w="60px" h="3px" bg={slide.accent} borderRadius="full" opacity={0.5} />
+                </Box>
               </MotionBox>
             </Flex>
           </Container>

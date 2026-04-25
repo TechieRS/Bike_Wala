@@ -22,6 +22,9 @@ interface CartDrawerProps {
   onClose: () => void;
 }
 
+const cartLineKey = (item: { id: number; selected_color?: string | null; selected_size?: string | null }) =>
+  `${item.id}-${item.selected_color || ""}-${item.selected_size || ""}`;
+
 const CartDrawer: React.FC<CartDrawerProps> = ({ open, onClose }) => {
   const { items, totalAmount, totalItems, removeItem, updateQuantity } =
     useCartStore();
@@ -100,7 +103,7 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ open, onClose }) => {
             <VStack gap={3} align="stretch">
               {items.map((item) => (
                 <Box
-                  key={item.id}
+                  key={cartLineKey(item)}
                   p={3}
                   borderRadius="lg"
                   border="1px solid"
@@ -179,7 +182,7 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ open, onClose }) => {
                           variant="outline"
                           borderRadius="md"
                           onClick={() =>
-                            updateQuantity(item.id, item.quantity - 1)
+                            updateQuantity(item.id, item.quantity - 1, item.selected_color, item.selected_size)
                           }
                           px={2}
                           minW="28px"
@@ -200,7 +203,7 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ open, onClose }) => {
                           variant="outline"
                           borderRadius="md"
                           onClick={() =>
-                            updateQuantity(item.id, item.quantity + 1)
+                            updateQuantity(item.id, item.quantity + 1, item.selected_color, item.selected_size)
                           }
                           px={2}
                           minW="28px"
@@ -213,7 +216,7 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ open, onClose }) => {
                     {/* Remove button */}
                     <Box
                       cursor="pointer"
-                      onClick={() => removeItem(item.id)}
+                      onClick={() => removeItem(item.id, item.selected_color, item.selected_size)}
                       color="gray.400"
                       _hover={{ color: "red.500" }}
                       fontSize="sm"

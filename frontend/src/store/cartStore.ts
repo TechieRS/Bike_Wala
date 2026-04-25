@@ -11,7 +11,7 @@ const API_BASE_URL =
 
 interface CartItem {
   id: number;
-  product_id: string;  // UUID - matches Product.product_id
+  product_id: string;
   name: string;
   price: number;
   image_url: string;
@@ -23,6 +23,14 @@ interface CartItem {
 /** Generate a composite key for cart uniqueness (product + color + size) */
 const cartItemKey = (id: number, color?: string | null, size?: string | null) =>
   `${id}__${color || ""}__${size || ""}`;
+
+const variantQuery = (color?: string | null, size?: string | null) => {
+  const params = new URLSearchParams();
+  if (color) params.set("selected_color", color);
+  if (size) params.set("selected_size", size);
+  const query = params.toString();
+  return query ? `?${query}` : "";
+};
 
 interface CartStore {
   items: CartItem[];
@@ -123,7 +131,7 @@ export const useCartStore = create<CartStore>()(
             "cart/removeItem",
           );
 
-          syncToServer("DELETE", `/${productId}`);
+          syncToServer("DELETE", `/${productId}${variantQuery(color, size)}`);
         },
 
         updateQuantity: (productId, quantity, color, size) => {
@@ -140,7 +148,7 @@ export const useCartStore = create<CartStore>()(
               false,
               "cart/updateQuantity",
             );
-            syncToServer("DELETE", `/${productId}`);
+            syncToServer("DELETE", `/${productId}${variantQuery(color, size)}`);
             return;
           }
           // Cap quantity at maximum allowed
@@ -159,6 +167,8 @@ export const useCartStore = create<CartStore>()(
           syncToServer("PUT", `/${productId}`, {
             product_id: productId,
             quantity: safeQuantity,
+            selected_color: color || null,
+            selected_size: size || null,
           });
         },
 
@@ -189,13 +199,17 @@ export const useCartStore = create<CartStore>()(
                 product_price: number;
                 product_image: string | null;
                 quantity: number;
+                selected_color?: string | null;
+                selected_size?: string | null;
               }) => ({
                 id: i.product_id,  // Use product_id as the CartItem id
-                product_id: i.product_id,
+                product_id: String(i.product_id),
                 name: i.product_name,
                 price: i.product_price,
                 image_url: i.product_image || "",
                 quantity: i.quantity,
+                selected_color: i.selected_color || null,
+                selected_size: i.selected_size || null,
               }),
             );
             set(

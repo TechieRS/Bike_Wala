@@ -19,6 +19,8 @@ interface Product {
   sku: string;
   is_active: boolean;
   created_at: string;
+  avg_rating?: number;
+  review_count?: number;
 }
 
 interface ProductStore {
@@ -33,6 +35,7 @@ interface ProductStore {
   setProducts: (products: Product[]) => void;
   setFilteredProducts: (products: Product[]) => void;
   setSelectedCategory: (category: string) => void;
+  fetchAllProducts: () => Promise<void>;
   fetchProductsByVehicle: (brandId: string, modelId: string) => Promise<void>;
   filterByCategory: (category: string) => void;
   reset: () => void;
@@ -59,6 +62,46 @@ export const useProductStore = create<ProductStore>()(
 
       setSelectedCategory: (category: string) =>
         set({ selectedCategory: category }, false, 'product/setSelectedCategory'),
+
+      /**
+       * Fetch all active products (for homepage default view)
+       */
+      fetchAllProducts: async () => {
+        set({ loading: true, error: null });
+        try {
+          const response = await fetch(
+            `${API_BASE_URL}/products/all?sort=newest&limit=20`,
+            {
+              method: 'GET',
+              headers: { 'Content-Type': 'application/json' },
+            }
+          );
+
+          if (!response.ok) {
+            throw new Error(`Failed to fetch products: ${response.statusText}`);
+          }
+
+          const data = await response.json();
+          set(
+            {
+              products: data,
+              filteredProducts: data,
+              loading: false,
+              selectedCategory: 'All',
+            },
+            false,
+            'product/fetchAllProducts/success'
+          );
+        } catch (error) {
+          const errorMessage =
+            error instanceof Error ? error.message : 'Failed to load products';
+          set(
+            { error: errorMessage, loading: false },
+            false,
+            'product/fetchAllProducts/failure'
+          );
+        }
+      },
 
       /**
        * Fetch products compatible with selected vehicle

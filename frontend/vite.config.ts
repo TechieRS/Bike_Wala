@@ -12,4 +12,23 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    // Production build optimizations
+    target: "es2020",
+    sourcemap: false,
+    minify: "esbuild",
+    rollupOptions: {
+      output: {
+        // Chunk splitting for better caching
+        manualChunks: {
+          "vendor-react": ["react", "react-dom", "react-router-dom"],
+          "vendor-chakra": ["@chakra-ui/react"],
+          "vendor-motion": ["framer-motion"],
+          "vendor-zustand": ["zustand"],
+        },
+      },
+    },
+    // Increase chunk size warning limit (Chakra UI is large)
+    chunkSizeWarningLimit: 600,
+  },
 });

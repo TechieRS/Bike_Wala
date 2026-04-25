@@ -11,6 +11,7 @@ import json
 import os
 import uuid
 import logging
+from decimal import Decimal, ROUND_HALF_UP
 
 import razorpay
 from fastapi import APIRouter, Depends, Request, HTTPException
@@ -37,6 +38,17 @@ from routers.auth import get_current_user
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/payments", tags=["payments"])
+
+FREE_SHIPPING_THRESHOLD = Decimal("999")
+STANDARD_SHIPPING_AMOUNT = Decimal("79")
+
+
+def _shipping_for_subtotal(subtotal: Decimal) -> Decimal:
+    return Decimal("0") if subtotal >= FREE_SHIPPING_THRESHOLD else STANDARD_SHIPPING_AMOUNT
+
+
+def _to_paise(amount: Decimal) -> int:
+    return int((amount * Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 # Detect if Razorpay keys are placeholder/unconfigured
 _is_demo_mode = (
@@ -92,7 +104,7 @@ async def create_razorpay_order(
         raise HTTPException(status_code=400, detail="Cart is empty")
 
     # 2. Calculate total from actual product prices (server-side validation)
-    total_amount = 0.0
+    subtotal = Decimal("0")
     for item in cart_items:
         # BUG FIX #9: Add explicit null checks before accessing product properties
         if not item.product:
@@ -115,13 +127,11 @@ async def create_razorpay_order(
                 status_code=400,
                 detail=f"'{item.product.name}' only has {item.product.quantity_in_stock} in stock",
             )
-        # BUG FIX #11: Use Decimal for precise monetary calculations
-        from decimal import Decimal
-        total_amount += float(Decimal(str(item.product.price)) * Decimal(str(item.quantity)))
+        subtotal += Decimal(str(item.product.price)) * Decimal(str(item.quantity))
 
-    # BUG FIX #11: Use Decimal and proper rounding for monetary amounts
-    from decimal import Decimal, ROUND_HALF_UP
-    amount_paise = int(Decimal(str(total_amount * 100)).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+    shipping_amount = _shipping_for_subtotal(subtotal)
+    total_amount = subtotal + shipping_amount
+    amount_paise = _to_paise(total_amount)
 
     # 3. Create Razorpay order
     if _is_demo_mode:
@@ -134,13 +144,19 @@ async def create_razorpay_order(
         razorpay_order = razorpay_client.order.create({
             "amount": amount_paise,
             "currency": "INR",
-            "notes": {"user_id": str(user.id), "items": len(cart_items)},
+            "notes": {
+                "user_id": str(user.id),
+                "items": len(cart_items),
+                "subtotal": str(subtotal),
+                "shipping": str(shipping_amount),
+            },
         })
 
     # 4. Create Order record
     order = Order(
         user_id=user.id,
-        total_amount=total_amount,
+        total_amount=float(total_amount),
+        shipping_amount=float(shipping_amount),
         status=OrderStatus.PENDING,
         shipping_address=payload.shipping_address,
         pincode=payload.pincode,
@@ -158,6 +174,8 @@ async def create_razorpay_order(
             quantity=item.quantity,
             unit_price=item.product.price,
             total_price=item.product.price * item.quantity,
+            selected_color=item.selected_color,
+            selected_size=item.selected_size,
         )
         session.add(order_item)
 
@@ -168,7 +186,7 @@ async def create_razorpay_order(
     payment = Payment(
         razorpay_order_id=razorpay_order["id"],
         order_id=order.id,
-        amount=total_amount,
+        amount=float(total_amount),
         currency="INR",
         status=PaymentStatus.PENDING,
     )

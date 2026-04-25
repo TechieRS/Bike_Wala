@@ -14,8 +14,10 @@ import {
   Spinner,
   SimpleGrid,
   Flex,
+  Button,
 } from "@chakra-ui/react";
 import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
 import { useAdminStore, AdminProduct } from "../../store/adminStore";
 import { useUserStore } from "../../store/userStore";
 import { toaster } from "../../components/ui/toaster";
@@ -28,36 +30,43 @@ const STATUS_FILTERS = [
   { key: "out_of_stock", label: "Out of Stock" },
 ];
 
-function getStockBadge(qty: number, isActive: boolean) {
+function getStockBadge(qty: number, isActive: boolean, stockStatus?: string) {
   if (!isActive) return { color: "#6b7280", bg: "rgba(107,114,128,0.15)", label: "Inactive" };
-  if (qty === 0) return { color: "#ef4444", bg: "rgba(239,68,68,0.15)", label: "Out of Stock" };
-  if (qty <= 10) return { color: "#eab308", bg: "rgba(234,179,8,0.15)", label: `${qty} left` };
+  if (stockStatus === "OUT_OF_STOCK" || qty === 0) return { color: "#ef4444", bg: "rgba(239,68,68,0.15)", label: "Out of Stock" };
+  if (stockStatus === "LOW_STOCK") return { color: "#eab308", bg: "rgba(234,179,8,0.15)", label: `${qty} left` };
   return { color: "#10b981", bg: "rgba(16,185,129,0.15)", label: `${qty} in stock` };
 }
+
+type SortBy = "title" | "price" | "cost" | "stock" | "rating";
 
 const AdminProductsPage: React.FC = () => {
   const { token } = useUserStore();
   const {
-    products, loading, fetchProducts, deleteProduct, updateStock,
+    products, categories, loading, fetchProducts, fetchCategories, deleteProduct, updateStock,
   } = useAdminStore();
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [editingStock, setEditingStock] = useState<number | null>(null);
   const [stockValue, setStockValue] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
+  const [sortBy, setSortBy] = useState<SortBy>("title");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
   const loadProducts = useCallback(() => {
     if (!token) return;
     fetchProducts(token, {
       search: search || undefined,
       status: statusFilter || undefined,
+      category: categoryFilter || undefined,
     });
-  }, [token, search, statusFilter, fetchProducts]);
+  }, [token, search, statusFilter, categoryFilter, fetchProducts]);
 
   useEffect(() => {
     loadProducts();
-  }, [loadProducts]);
+    if (token) fetchCategories(token);
+  }, [loadProducts, token, fetchCategories]);
 
   // Debounced search
   useEffect(() => {
@@ -81,6 +90,15 @@ const AdminProductsPage: React.FC = () => {
     }
   };
 
+  const inventorySummary = {
+    total: products.length,
+    active: products.filter((p) => p.is_active).length,
+    low: products.filter((p) => p.is_active && p.stock_status === "LOW_STOCK").length,
+    out: products.filter((p) => p.is_active && p.quantity_in_stock === 0).length,
+    units: products.reduce((sum, p) => sum + p.quantity_in_stock, 0),
+    value: products.reduce((sum, p) => sum + p.price * p.quantity_in_stock, 0),
+  };
+
   const handleDelete = async (productId: number) => {
     if (!token) return;
     try {
@@ -92,9 +110,105 @@ const AdminProductsPage: React.FC = () => {
     }
   };
 
+  const toggleSort = (field: SortBy) => {
+    if (sortBy === field) {
+      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+      return;
+    }
+    setSortBy(field);
+    setSortDir("asc");
+  };
+
+  const sortedProducts = [...products].sort((a, b) => {
+    const modifier = sortDir === "asc" ? 1 : -1;
+    if (sortBy === "title") {
+      return (a.title || a.name).localeCompare(b.title || b.name) * modifier;
+    }
+    if (sortBy === "price") return (a.price - b.price) * modifier;
+    if (sortBy === "cost") return (a.cost_price - b.cost_price) * modifier;
+    if (sortBy === "stock") return (a.quantity_in_stock - b.quantity_in_stock) * modifier;
+    return (a.avg_rating - b.avg_rating) * modifier;
+  });
+
   return (
     <Box>
-      {/* Header */}
+      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.42 }}>
+        <Box
+          mb={6}
+          bg="linear-gradient(132deg, rgba(249,115,22,0.24), rgba(6,182,212,0.2) 50%, rgba(8,13,27,0.86))"
+          border="1px solid rgba(255,255,255,0.16)"
+          borderRadius="3xl"
+          p={{ base: 4, md: 6 }}
+          position="relative"
+          overflow="hidden"
+        >
+          <Box
+            position="absolute"
+            left="-90px"
+            bottom="-100px"
+            w="270px"
+            h="270px"
+            borderRadius="full"
+            bg="rgba(6,182,212,0.2)"
+            filter="blur(40px)"
+            pointerEvents="none"
+          />
+        <Box
+          position="absolute"
+          right="-40px"
+          top="-50px"
+          w="220px"
+          h="220px"
+          borderRadius="full"
+          bg="rgba(255,255,255,0.14)"
+          filter="blur(30px)"
+          pointerEvents="none"
+        />
+        <HStack justify="space-between" mb={5} flexWrap="wrap" gap={3} position="relative">
+          <Box>
+            <Text fontSize={{ base: "2xl", md: "3xl" }} fontWeight="900" color="white" letterSpacing="-0.02em">
+              Product Race Deck
+            </Text>
+            <Text fontSize="sm" color="whiteAlpha.800">
+              Ultra-fast listing operations for catalog pressure, stock, and margin decisions
+            </Text>
+          </Box>
+          <HStack gap={2} flexWrap="wrap">
+            <Link to="/admin/reviews" style={{ textDecoration: "none" }}>
+              <Button
+                size="sm"
+                variant="outline"
+                borderColor="rgba(34,211,238,0.75)"
+                color="#a5f3fc"
+                _hover={{ bg: "rgba(34,211,238,0.12)" }}
+              >
+                Review Queue
+              </Button>
+            </Link>
+            <Link to="/admin/products/new" style={{ textDecoration: "none" }}>
+              <Button size="sm" bg="#f97316" color="white" _hover={{ bg: "#ea580c" }}>
+                + Add Product
+              </Button>
+            </Link>
+          </HStack>
+        </HStack>
+        <HStack gap={2} flexWrap="wrap" position="relative">
+          <Badge bg="rgba(255,255,255,0.18)" color="white" borderRadius="full" px={3} py={1}>
+            {products.length} listings
+          </Badge>
+          <Badge bg="rgba(16,185,129,0.2)" color="#6ee7b7" borderRadius="full" px={3} py={1}>
+            {inventorySummary.active} active
+          </Badge>
+          <Badge bg="rgba(234,179,8,0.2)" color="#fde68a" borderRadius="full" px={3} py={1}>
+            {inventorySummary.low} low stock alerts
+          </Badge>
+          <Badge bg="rgba(239,68,68,0.2)" color="#fca5a5" borderRadius="full" px={3} py={1}>
+            {inventorySummary.out} out of stock
+          </Badge>
+        </HStack>
+        </Box>
+      </motion.div>
+
       <HStack justify="space-between" mb={6} flexWrap="wrap" gap={3}>
         <Box>
           <Text fontSize="2xl" fontWeight="800" color="white">
@@ -105,21 +219,40 @@ const AdminProductsPage: React.FC = () => {
           </Text>
         </Box>
         <Link to="/admin/products/new" style={{ textDecoration: "none" }}>
-          <Box
-            bg="#f97316"
-            px={5}
-            py={2.5}
-            borderRadius="xl"
-            cursor="pointer"
-            _hover={{ bg: "#ea580c" }}
-            transition="all 0.2s"
-          >
-            <Text fontSize="sm" fontWeight="700" color="white">
-              + Add Product
-            </Text>
-          </Box>
+          <Button bg="#f97316" color="white" _hover={{ bg: "#ea580c" }}>
+            + Add Product
+          </Button>
         </Link>
       </HStack>
+
+      <SimpleGrid columns={{ base: 2, md: 6 }} gap={3} mb={6}>
+        {[
+          { label: "Products", value: inventorySummary.total, color: "white" },
+          { label: "Active", value: inventorySummary.active, color: "#10b981" },
+          { label: "Low Stock", value: inventorySummary.low, color: "#eab308" },
+          { label: "Out", value: inventorySummary.out, color: "#ef4444" },
+          { label: "Units", value: inventorySummary.units, color: "#a78bfa" },
+          { label: "Stock Value", value: `₹${inventorySummary.value.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`, color: "#60a5fa" },
+        ].map((item, idx) => (
+          <motion.div
+            key={item.label}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, delay: idx * 0.03 }}
+            whileHover={{ y: -4 }}
+          >
+            <Box
+              bg="rgba(255,255,255,0.04)"
+              border="1px solid rgba(255,255,255,0.08)"
+              borderRadius="xl"
+              p={4}
+            >
+              <Text fontSize="xs" color="whiteAlpha.400">{item.label}</Text>
+              <Text fontSize="xl" fontWeight="800" color={item.color}>{item.value}</Text>
+            </Box>
+          </motion.div>
+        ))}
+      </SimpleGrid>
 
       {/* Search & Filters */}
       <Box
@@ -129,7 +262,7 @@ const AdminProductsPage: React.FC = () => {
         p={5}
         mb={6}
       >
-        <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
+        <SimpleGrid columns={{ base: 1, md: 3 }} gap={4}>
           <Input
             placeholder="Search by name or SKU..."
             value={search}
@@ -142,7 +275,7 @@ const AdminProductsPage: React.FC = () => {
             _placeholder={{ color: "whiteAlpha.400" }}
             _focus={{ borderColor: "#f97316", boxShadow: "0 0 0 1px #f97316" }}
           />
-          <HStack gap={2} flexWrap="wrap">
+          <HStack gap={2} flexWrap="wrap" overflowX={{ base: "auto", md: "visible" }}>
             {STATUS_FILTERS.map((f) => (
               <Box
                 key={f.key}
@@ -155,6 +288,7 @@ const AdminProductsPage: React.FC = () => {
                 onClick={() => setStatusFilter(f.key)}
                 _hover={{ bg: "rgba(249,115,22,0.1)" }}
                 transition="all 0.2s"
+                flexShrink={0}
               >
                 <Text
                   fontSize="xs"
@@ -166,7 +300,52 @@ const AdminProductsPage: React.FC = () => {
               </Box>
             ))}
           </HStack>
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            style={{
+              width: "100%",
+              background: "rgba(255,255,255,0.05)",
+              border: "1px solid rgba(255,255,255,0.1)",
+              borderRadius: "12px",
+              color: "white",
+              fontSize: "14px",
+              padding: "10px 16px",
+              outline: "none",
+            }}
+          >
+            <option value="" style={{ background: "#1a1a2e", color: "white" }}>All categories</option>
+            {categories.map((cat) => (
+              <option key={cat.name} value={cat.name} style={{ background: "#1a1a2e", color: "white" }}>
+                {cat.name} ({cat.count})
+              </option>
+            ))}
+          </select>
         </SimpleGrid>
+        <HStack gap={2} mt={4} flexWrap="wrap">
+          {[
+            { key: "title", label: "Title" },
+            { key: "price", label: "Price" },
+            { key: "cost", label: "Cost" },
+            { key: "stock", label: "Stock" },
+            { key: "rating", label: "Rating" },
+          ].map((item) => (
+            <Box
+              key={item.key}
+              px={3}
+              py={1.5}
+              borderRadius="full"
+              cursor="pointer"
+              bg={sortBy === item.key ? "rgba(59,130,246,0.15)" : "rgba(255,255,255,0.05)"}
+              border={sortBy === item.key ? "1px solid rgba(59,130,246,0.4)" : "1px solid rgba(255,255,255,0.08)"}
+              onClick={() => toggleSort(item.key as SortBy)}
+            >
+              <Text fontSize="xs" color={sortBy === item.key ? "#93c5fd" : "whiteAlpha.600"} fontWeight="600">
+                {item.label} {sortBy === item.key ? (sortDir === "asc" ? "↑" : "↓") : ""}
+              </Text>
+            </Box>
+          ))}
+        </HStack>
       </Box>
 
       {/* Loading */}
@@ -192,7 +371,9 @@ const AdminProductsPage: React.FC = () => {
             <Box flex={1}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">SKU</Text></Box>
             <Box flex={1}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">Category</Text></Box>
             <Box flex={1}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">Price</Text></Box>
+            <Box flex={1}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">Cost</Text></Box>
             <Box flex={1}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">Stock</Text></Box>
+            <Box flex={1}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">Rating</Text></Box>
             <Box flex={1.5}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">Actions</Text></Box>
           </Flex>
 
@@ -208,9 +389,14 @@ const AdminProductsPage: React.FC = () => {
               <Text fontSize="3xl" mb={3}>📦</Text>
               <Text fontWeight="600" color="whiteAlpha.600">No products found</Text>
               <Text fontSize="sm" color="whiteAlpha.400">Try adjusting your search or filters</Text>
+              <Link to="/admin/products/new" style={{ textDecoration: "none" }}>
+                <Button mt={5} bg="#f97316" color="white" _hover={{ bg: "#ea580c" }}>
+                  Create First Product
+                </Button>
+              </Link>
             </Box>
           ) : (
-            products.map((product) => (
+            sortedProducts.map((product) => (
               <ProductRow
                 key={product.id}
                 product={product}
@@ -256,7 +442,7 @@ const ProductRow: React.FC<ProductRowProps> = ({
   onEditStock, onStockChange, onStockSave, onStockCancel,
   onDeleteClick, onDeleteConfirm, onDeleteCancel,
 }) => {
-  const badge = getStockBadge(product.quantity_in_stock, product.is_active);
+  const badge = getStockBadge(product.quantity_in_stock, product.is_active, product.stock_status);
   const isDeleting = deleteConfirm === product.id;
 
   return (
@@ -294,7 +480,7 @@ const ProductRow: React.FC<ProductRowProps> = ({
             )}
           </Box>
           <Text fontSize="sm" fontWeight="600" color="white" lineClamp={1}>
-            {product.name}
+            {product.title || product.name}
           </Text>
         </HStack>
 
@@ -323,6 +509,13 @@ const ProductRow: React.FC<ProductRowProps> = ({
         <Box flex={1}>
           <Text fontSize="sm" fontWeight="600" color="white">
             ₹{product.price.toLocaleString("en-IN")}
+          </Text>
+        </Box>
+
+        {/* Cost */}
+        <Box flex={1}>
+          <Text fontSize="sm" fontWeight="600" color="whiteAlpha.800">
+            ₹{product.cost_price.toLocaleString("en-IN")}
           </Text>
         </Box>
 
@@ -391,6 +584,18 @@ const ProductRow: React.FC<ProductRowProps> = ({
             >
               {badge.label}
             </Badge>
+          )}
+        </Box>
+
+        <Box flex={1}>
+          {product.review_count > 0 ? (
+            <HStack gap={1}>
+              <Text fontSize="xs" color="#f59e0b">★</Text>
+              <Text fontSize="xs" fontWeight="700" color="white">{product.avg_rating.toFixed(1)}</Text>
+              <Text fontSize="2xs" color="whiteAlpha.400">({product.review_count})</Text>
+            </HStack>
+          ) : (
+            <Text fontSize="xs" color="whiteAlpha.300">No reviews</Text>
           )}
         </Box>
 
@@ -489,10 +694,13 @@ const ProductRow: React.FC<ProductRowProps> = ({
             </Box>
             <VStack align="start" gap={0} overflow="hidden">
               <Text fontSize="sm" fontWeight="600" color="white" lineClamp={1}>
-                {product.name}
+                {product.title || product.name}
               </Text>
               <Text fontSize="2xs" color="whiteAlpha.400">
                 {product.sku} · {product.category}
+              </Text>
+              <Text fontSize="2xs" color="whiteAlpha.400">
+                {product.review_count > 0 ? `★ ${product.avg_rating.toFixed(1)} (${product.review_count})` : "No reviews"}
               </Text>
             </VStack>
           </HStack>

@@ -3,7 +3,7 @@ Cart Routes
 CRUD operations for user shopping cart (server-synced)
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlmodel import select
@@ -13,6 +13,18 @@ from models import CartItem, Product, CartItemRequest, CartItemRead
 from routers.auth import get_current_user, User
 
 router = APIRouter(prefix="/cart", tags=["cart"])
+
+
+def _cart_item_variant_filter(stmt, color: str | None, size: str | None):
+    if color:
+        stmt = stmt.where(CartItem.selected_color == color)
+    else:
+        stmt = stmt.where(CartItem.selected_color.is_(None))
+    if size:
+        stmt = stmt.where(CartItem.selected_size == size)
+    else:
+        stmt = stmt.where(CartItem.selected_size.is_(None))
+    return stmt
 
 
 @router.get("")
@@ -142,10 +154,10 @@ async def update_cart_item(
 ):
     """Update quantity for a cart item"""
     result = await session.execute(
-        select(CartItem).where(
+        _cart_item_variant_filter(select(CartItem).where(
             CartItem.user_id == user.id,
             CartItem.product_id == product_id,
-        )
+        ), payload.selected_color, payload.selected_size)
     )
     item = result.scalar_one_or_none()
     if not item:
@@ -177,15 +189,17 @@ async def update_cart_item(
 @router.delete("/{product_id}")
 async def remove_from_cart(
     product_id: int,
+    selected_color: str | None = Query(None),
+    selected_size: str | None = Query(None),
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
     """Remove item from cart"""
     result = await session.execute(
-        select(CartItem).where(
+        _cart_item_variant_filter(select(CartItem).where(
             CartItem.user_id == user.id,
             CartItem.product_id == product_id,
-        )
+        ), selected_color, selected_size)
     )
     item = result.scalar_one_or_none()
     if not item:

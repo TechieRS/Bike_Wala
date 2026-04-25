@@ -138,17 +138,23 @@ class Product(SQLModel, table=True):
     """Product (spare parts, accessories)"""
     id: Optional[int] = Field(default=None, primary_key=True)
     product_id: str = Field(default_factory=lambda: str(uuid.uuid4()), unique=True, index=True)
+    # New canonical admin field. `name` is kept for backwards compatibility.
+    title: Optional[str] = Field(default=None, max_length=255, index=True)
     name: str = Field(max_length=255, index=True)
     description: Optional[str] = Field(default=None, max_length=2000)
     price: float = Field(gt=0)  # Price must be positive
+    cost_price: float = Field(default=0, ge=0)
     quantity_in_stock: int = Field(default=0, ge=0)
+    reorder_threshold: int = Field(default=5, ge=0)
 
-    # Image URLs (comma-separated or JSON in production)
+    # Image URLs
     image_url: Optional[str] = Field(default=None, max_length=500)
     thumbnail_url: Optional[str] = Field(default=None, max_length=500)
+    image_urls: Optional[str] = Field(default=None, max_length=4000)  # JSON array of image URLs
 
     category: str = Field(max_length=100, index=True)  # e.g., "Engine Parts", "Accessories"
     sku: str = Field(unique=True, index=True, max_length=50)
+    bike_model_compatibility: Optional[str] = Field(default=None, max_length=2000)  # JSON array
 
     # Color & Size options (stored as JSON arrays)
     available_colors: Optional[str] = Field(default=None, max_length=500)  # e.g. '["Black","Silver"]'
@@ -197,6 +203,35 @@ class Product(SQLModel, table=True):
             return json.loads(self.color_images)
         except (json.JSONDecodeError, TypeError):
             return {}
+
+    @property
+    def image_urls_list(self) -> list[str]:
+        """Parse image_urls JSON string into list"""
+        if not self.image_urls:
+            return []
+        try:
+            return json.loads(self.image_urls)
+        except (json.JSONDecodeError, TypeError):
+            return []
+
+    @property
+    def bike_model_compatibility_list(self) -> list[str]:
+        """Parse bike_model_compatibility JSON string into list"""
+        if not self.bike_model_compatibility:
+            return []
+        try:
+            return json.loads(self.bike_model_compatibility)
+        except (json.JSONDecodeError, TypeError):
+            return []
+
+    @property
+    def stock_status(self) -> str:
+        """Computed stock state for dashboards."""
+        if self.quantity_in_stock <= 0:
+            return "OUT_OF_STOCK"
+        if self.quantity_in_stock < self.reorder_threshold:
+            return "LOW_STOCK"
+        return "IN_STOCK"
 
 
 # ============================================================================
@@ -284,9 +319,16 @@ class Review(SQLModel, table=True):
     product_id: int = Field(foreign_key="product.id", index=True)
     user_id: int = Field(foreign_key="user.id", index=True)
     rating: int = Field(ge=1, le=5)  # 1-5 stars
-    title: str = Field(max_length=200)
+    title: Optional[str] = Field(default=None, max_length=200)
+    text: str = Field(default="", max_length=2000)
     comment: Optional[str] = Field(default=None, max_length=1000)
+    is_approved: bool = Field(default=False, index=True)
+    is_hidden: bool = Field(default=False, index=True)
+    admin_reply: Optional[str] = Field(default=None, max_length=1000)
+    moderated_by_user_id: Optional[int] = Field(default=None, index=True)
+    moderated_at: Optional[datetime] = Field(default=None, index=True)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), index=True)
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     # Relationships
     product: Product = Relationship(back_populates="reviews")
@@ -316,17 +358,26 @@ class ProductRead(SQLModel):
     """Schema for reading Product data"""
     id: int
     product_id: str
+    title: Optional[str] = None
     name: str
     description: Optional[str] = None
     price: float
+    cost_price: float = 0
+    quantity_in_stock: int
+    reorder_threshold: int = 5
+    stock_status: str = "IN_STOCK"
     category: str
     image_url: Optional[str] = None
     thumbnail_url: Optional[str] = None
+    image_urls: list[str] = []
     sku: str
+    bike_model_compatibility: list[str] = []
     is_active: bool
     available_colors: list[str] = []
     available_sizes: list[str] = []
     color_images: dict[str, str] = {}
+    avg_rating: float = 0
+    review_count: int = 0
 
 
 class RazorpayOrderRequest(SQLModel):
@@ -454,20 +505,28 @@ class ProductDetailRead(SQLModel):
     """Extended product schema for PDP with compatible vehicles"""
     id: int
     product_id: str
+    title: Optional[str] = None
     name: str
     description: Optional[str] = None
     price: float
+    cost_price: float = 0
     quantity_in_stock: int
+    reorder_threshold: int = 5
+    stock_status: str = "IN_STOCK"
     category: str
     image_url: Optional[str] = None
     thumbnail_url: Optional[str] = None
+    image_urls: list[str] = []
     sku: str
+    bike_model_compatibility: list[str] = []
     is_active: bool
     created_at: datetime
     available_colors: list[str] = []
     available_sizes: list[str] = []
     color_images: dict[str, str] = {}
     compatible_vehicles: List[VehicleModelBrief] = []
+    avg_rating: float = 0
+    review_count: int = 0
 
 
 class OrderItemRead(SQLModel):
@@ -578,14 +637,19 @@ class CategoryInfo(SQLModel):
 
 class AdminProductCreate(SQLModel):
     """Request: create a new product from admin panel"""
+    title: Optional[str] = Field(default=None, max_length=255)
     name: str = Field(max_length=255)
     description: Optional[str] = Field(default=None, max_length=2000)
     price: float = Field(gt=0)
+    cost_price: float = Field(default=0, ge=0)
     category: str = Field(max_length=100)
     sku: str = Field(max_length=50)
     quantity_in_stock: int = Field(default=0, ge=0)
+    reorder_threshold: int = Field(default=5, ge=0)
     image_url: Optional[str] = Field(default=None, max_length=500)
     thumbnail_url: Optional[str] = Field(default=None, max_length=500)
+    image_urls: Optional[List[str]] = None
+    bike_model_compatibility: Optional[List[str]] = None
     available_colors: Optional[List[str]] = None
     available_sizes: Optional[List[str]] = None
     color_images: Optional[dict[str, str]] = None
@@ -594,14 +658,19 @@ class AdminProductCreate(SQLModel):
 
 class AdminProductUpdate(SQLModel):
     """Request: update an existing product from admin panel"""
+    title: Optional[str] = Field(default=None, max_length=255)
     name: Optional[str] = Field(default=None, max_length=255)
     description: Optional[str] = Field(default=None, max_length=2000)
     price: Optional[float] = Field(default=None, gt=0)
+    cost_price: Optional[float] = Field(default=None, ge=0)
     category: Optional[str] = Field(default=None, max_length=100)
     sku: Optional[str] = Field(default=None, max_length=50)
     quantity_in_stock: Optional[int] = Field(default=None, ge=0)
+    reorder_threshold: Optional[int] = Field(default=None, ge=0)
     image_url: Optional[str] = Field(default=None, max_length=500)
     thumbnail_url: Optional[str] = Field(default=None, max_length=500)
+    image_urls: Optional[List[str]] = None
+    bike_model_compatibility: Optional[List[str]] = None
     available_colors: Optional[List[str]] = None
     available_sizes: Optional[List[str]] = None
     color_images: Optional[dict[str, str]] = None
@@ -613,18 +682,27 @@ class AdminProductRead(SQLModel):
     """Response: product info for admin panel (includes stock & inactive)"""
     id: int
     product_id: str
+    title: Optional[str] = None
     name: str
     description: Optional[str] = None
     price: float
+    cost_price: float = 0
     quantity_in_stock: int
+    reorder_threshold: int = 5
+    stock_status: str = "IN_STOCK"
     category: str
     image_url: Optional[str] = None
     thumbnail_url: Optional[str] = None
+    image_urls: list[str] = []
     sku: str
+    bike_model_compatibility: list[str] = []
     is_active: bool
     available_colors: list[str] = []
     available_sizes: list[str] = []
     color_images: dict[str, str] = {}
+    vehicle_model_ids: List[int] = []
+    avg_rating: float = 0
+    review_count: int = 0
     created_at: datetime
     updated_at: datetime
 
@@ -648,7 +726,8 @@ class StockUpdateRequest(SQLModel):
 class ReviewCreate(SQLModel):
     """Request: create a product review"""
     rating: int = Field(ge=1, le=5)
-    title: str = Field(max_length=200)
+    title: Optional[str] = Field(default=None, max_length=200)
+    text: str = Field(default="", max_length=2000)
     comment: Optional[str] = Field(default=None, max_length=1000)
 
 
@@ -656,10 +735,21 @@ class ReviewRead(SQLModel):
     """Response: product review with user info"""
     id: int
     rating: int
-    title: str
+    title: Optional[str] = None
+    text: str = ""
     comment: Optional[str] = None
     user_name: str
+    is_approved: bool = False
+    is_hidden: bool = False
+    admin_reply: Optional[str] = None
     created_at: datetime
+
+
+class ReviewModerationUpdate(SQLModel):
+    """Request: admin moderation action for reviews"""
+    is_approved: Optional[bool] = None
+    is_hidden: Optional[bool] = None
+    admin_reply: Optional[str] = Field(default=None, max_length=1000)
 
 
 class ReviewStats(SQLModel):
@@ -667,4 +757,3 @@ class ReviewStats(SQLModel):
     avg_rating: float
     total_count: int
     distribution: dict[int, int]  # {5: 10, 4: 5, 3: 2, 2: 1, 1: 0}
-

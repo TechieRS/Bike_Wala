@@ -36,6 +36,8 @@ const AdminProductFormPage = React.lazy(() => import("./pages/admin/AdminProduct
 const AdminOrdersPage = React.lazy(() => import("./pages/admin/AdminOrdersPage"));
 const AdminCustomersPage = React.lazy(() => import("./pages/admin/AdminCustomersPage"));
 const AdminReviewsPage = React.lazy(() => import("./pages/admin/AdminReviewsPage"));
+const AdminSettingsPage = React.lazy(() => import("./pages/admin/AdminSettingsPage"));
+const OwnerInventoryPage = React.lazy(() => import("./pages/admin/OwnerInventoryPage"));
 
 /** Loading fallback for lazy-loaded routes */
 const PageLoader: React.FC = () => (
@@ -60,7 +62,13 @@ const App: React.FC = () => {
               <Route path="orders" element={<AdminOrdersPage />} />
               <Route path="customers" element={<AdminCustomersPage />} />
               <Route path="reviews" element={<AdminReviewsPage />} />
+              <Route path="settings" element={<AdminSettingsPage />} />
             </Route>
+
+            {/* Owner inventory workspace — separate from the admin dashboard */}
+            <Route path="/inventory" element={<OwnerInventoryPage />} />
+            <Route path="/inventory/products/new" element={<AdminProductFormPage returnPath="/inventory" />} />
+            <Route path="/inventory/products/:id/edit" element={<AdminProductFormPage returnPath="/inventory" />} />
 
             {/* Public store routes — with Navbar/Footer */}
             <Route path="/*" element={

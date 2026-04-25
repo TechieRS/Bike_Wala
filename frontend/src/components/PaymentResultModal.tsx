@@ -12,6 +12,7 @@ interface PaymentResultModalProps {
   status: "success" | "failed";
   orderId?: string;
   amount?: number;
+  errorMessage?: string;
 }
 
 const PaymentResultModal: React.FC<PaymentResultModalProps> = ({
@@ -20,6 +21,7 @@ const PaymentResultModal: React.FC<PaymentResultModalProps> = ({
   status,
   orderId,
   amount,
+  errorMessage,
 }) => {
   if (!open) return null;
 
@@ -124,7 +126,7 @@ const PaymentResultModal: React.FC<PaymentResultModalProps> = ({
           >
             {isSuccess
               ? "Your order has been placed successfully. You\u2019ll receive a confirmation shortly."
-              : "Something went wrong with your payment. Please try again or contact support."}
+              : errorMessage || "Something went wrong with your payment. Please try again or contact support."}
           </Text>
 
           <Button

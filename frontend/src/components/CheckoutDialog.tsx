@@ -98,14 +98,14 @@ const CheckoutDialog: React.FC = () => {
     updateShipping(shippingInfo);
     try {
       await handlePayment(shippingInfo);
+      setShowForm(false); // Close only after payment flow initiates successfully
     } catch (error) {
       // Only log in development
       if (import.meta.env.DEV) {
         console.error("Payment error:", error);
       }
-      // Error is handled by usePayment hook
+      // Keep form open so user can see error and retry
     }
-    setShowForm(false);
   };
 
   return (
@@ -261,6 +261,7 @@ const CheckoutDialog: React.FC = () => {
         status={paymentResult?.status || "failed"}
         orderId={paymentResult?.orderId}
         amount={paymentResult?.amount}
+        errorMessage={paymentResult?.errorMessage}
       />
     </>
   );

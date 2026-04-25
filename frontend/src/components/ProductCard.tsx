@@ -4,19 +4,13 @@
  * Chakra UI v3 + Framer Motion
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Box, Text, Badge, VStack, HStack } from "@chakra-ui/react";
 import { motion } from "framer-motion";
 import { useCartStore } from "../store/cartStore";
 import ProductImage from "./ProductImage";
 
 const MotionBox = motion.create(Box);
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
-
-// BUG FIX #12: Extract hardcoded discount logic to configuration
-const DISCOUNT_PERCENT = 20;
-const DISCOUNT_MULTIPLIER = 1.25; // 25% markup on cost to calculate original price
-
 interface ProductCardProps {
   id: number;
   product_id: string;
@@ -29,33 +23,22 @@ interface ProductCardProps {
   sku: string;
   is_active?: boolean;
   quantity_in_stock?: number;
+  avg_rating?: number;
+  review_count?: number;
 }
 
 const ProductCard: React.FC<ProductCardProps> = (product) => {
   const addItem = useCartStore((state) => state.addItem);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
-  const [rating, setRating] = useState<{ avg: number; count: number } | null>(null);
+  const rating =
+    product.review_count && product.review_count > 0
+      ? { avg: product.avg_rating || 0, count: product.review_count }
+      : null;
 
-  const originalPrice = Math.round(product.price * DISCOUNT_MULTIPLIER);
-  const discountPercent = DISCOUNT_PERCENT;
   const isOutOfStock =
-    !product.is_active ||
+    product.is_active === false ||
     (product.quantity_in_stock !== undefined && product.quantity_in_stock <= 0);
-
-  // Fetch review stats
-  useEffect(() => {
-    fetch(`${API_BASE_URL}/reviews/${product.id}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.stats && data.stats.total_count > 0) {
-          setRating({ avg: data.stats.avg_rating, count: data.stats.total_count });
-        }
-      })
-      .catch((error) => {
-        if (import.meta.env.DEV) console.warn("Failed to fetch review stats:", error);
-      });
-  }, [product.id]);
 
   const handleAddToCart = () => {
     if (isOutOfStock) return;
@@ -84,14 +67,14 @@ const ProductCard: React.FC<ProductCardProps> = (product) => {
       }}
       transition={{ duration: 0.25 }}
     >
-      {/* Discount Badge — hidden when out of stock to avoid overlap */}
+      {/* New badge — hidden when out of stock */}
       {!isOutOfStock && (
         <Badge
           position="absolute"
           top={3}
           left={3}
           zIndex={2}
-          bg="#ef4444"
+          bg="#10b981"
           color="white"
           fontSize="xs"
           fontWeight="700"
@@ -99,7 +82,7 @@ const ProductCard: React.FC<ProductCardProps> = (product) => {
           py={0.5}
           borderRadius="sm"
         >
-          -{discountPercent}%
+          New
         </Badge>
       )}
 
@@ -217,9 +200,6 @@ const ProductCard: React.FC<ProductCardProps> = (product) => {
           <Text fontSize="lg" fontWeight="700" color="gray.900">
             ₹{product.price.toLocaleString("en-IN")}
           </Text>
-          <Text fontSize="sm" color="gray.400" textDecoration="line-through">
-            ₹{originalPrice.toLocaleString("en-IN")}
-          </Text>
         </HStack>
 
         {/* Star Rating */}
@@ -232,7 +212,8 @@ const ProductCard: React.FC<ProductCardProps> = (product) => {
                 </Text>
               ))}
             </HStack>
-            <Text fontSize="xs" color="gray.500">({rating.count})</Text>
+            <Text fontSize="xs" fontWeight="600" color="gray.700">{rating.avg}</Text>
+            <Text fontSize="xs" color="gray.400">({rating.count})</Text>
           </HStack>
         )}
       </VStack>

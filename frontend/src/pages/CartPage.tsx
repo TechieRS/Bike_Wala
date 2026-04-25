@@ -18,6 +18,8 @@ import { LinkButton } from "../components/LinkButton";
 import { useStockCheck } from "../hooks/useStockCheck";
 
 const MotionBox = motion.create(Box);
+const cartLineKey = (item: { id: number; selected_color?: string | null; selected_size?: string | null }) =>
+  `${item.id}-${item.selected_color || ""}-${item.selected_size || ""}`;
 
 const CartPage: React.FC = () => {
   const { items, totalItems, totalAmount, removeItem, updateQuantity, clearCart } =
@@ -71,7 +73,7 @@ const CartPage: React.FC = () => {
             <Box gridColumn={{ lg: "span 2" }}>
               <VStack gap={0} align="stretch">
                 {items.map((item, idx) => (
-                  <React.Fragment key={item.id}>
+                  <React.Fragment key={cartLineKey(item)}>
                     <MotionBox
                       initial={{ opacity: 0, x: -10 }}
                       animate={{ opacity: 1, x: 0 }}

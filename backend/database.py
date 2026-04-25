@@ -8,13 +8,23 @@ from sqlmodel import SQLModel
 
 from config import settings
 
-engine = create_async_engine(
-    settings.DATABASE_URL,
-    echo=False,
-    future=True,
-    # Note: SQLite/aiosqlite does not support pool_size/max_overflow.
-    # Connection pooling is handled automatically by the async engine.
-)
+_is_sqlite = settings.DATABASE_URL.startswith("sqlite")
+
+_engine_kwargs: dict = {
+    "echo": False,
+    "future": True,
+    "pool_pre_ping": True,  # BUG FIX #15: Test connections before use
+}
+
+# PostgreSQL supports pool_size/max_overflow; SQLite does not.
+if not _is_sqlite:
+    _engine_kwargs.update({
+        "pool_size": 20,
+        "max_overflow": 10,
+        "pool_recycle": 1800,  # Recycle connections every 30 minutes
+    })
+
+engine = create_async_engine(settings.DATABASE_URL, **_engine_kwargs)
 
 async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 

@@ -20,6 +20,7 @@ export interface PaymentResult {
   status: "success" | "failed";
   orderId?: string;
   amount?: number; // in paise
+  errorMessage?: string; // user-facing error description
 }
 
 export interface DemoOrderData {
@@ -70,7 +71,7 @@ export const usePayment = () => {
   const [demoOrderData, setDemoOrderData] = useState<DemoOrderData | null>(null);
   const { Razorpay } = useRazorpay();
   const { items, clearCart } = useCartStore();
-  const { user, token } = useUserStore();
+  const { user, token, logout } = useUserStore();
 
   const clearPaymentResult = useCallback(() => setPaymentResult(null), []);
 
@@ -115,6 +116,11 @@ export const usePayment = () => {
           signal: abortSignal,
         });
 
+        // If token is expired, throw immediately to prevent cascading failures
+        if (clearResponse.status === 401) {
+          throw new Error("SESSION_EXPIRED");
+        }
+
         if (!clearResponse.ok) {
           throw new Error(`Failed to clear server cart: ${clearResponse.statusText}`);
         }
@@ -131,6 +137,8 @@ export const usePayment = () => {
               body: JSON.stringify({
                 product_id: item.id,
                 quantity: item.quantity,
+                selected_color: item.selected_color || null,
+                selected_size: item.selected_size || null,
               }),
               signal: abortSignal,
             }).then((res) => {
@@ -149,6 +157,10 @@ export const usePayment = () => {
           throw new Error("Some cart items failed to sync");
         }
       } catch (error) {
+        // Re-throw auth errors so the payment handler can detect them
+        if (error instanceof Error && error.message === "SESSION_EXPIRED") {
+          throw error;
+        }
         // Only log in development to avoid leaking info in production
         if (import.meta.env.DEV) {
           if (error instanceof Error && error.name === "AbortError") {
@@ -201,6 +213,11 @@ export const usePayment = () => {
       });
 
       if (!response.ok) {
+        // Handle expired/invalid token
+        if (response.status === 401) {
+          logout();
+          throw new Error("SESSION_EXPIRED");
+        }
         const err = await response.json().catch(() => null);
         throw new Error(err?.detail || "Failed to create payment order");
       }
@@ -222,7 +239,7 @@ export const usePayment = () => {
       const options: RazorpayOptions = {
         key: orderData.key_id,
         amount: orderData.amount,
-        currency: orderData.currency,
+        currency: orderData.currency as "INR",
         name: "Bikewala",
         description: "Motorcycle Spare Parts",
         order_id: orderData.razorpay_order_id,
@@ -286,7 +303,8 @@ export const usePayment = () => {
         },
       };
 
-      const razorpayInstance = new Razorpay(options);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const razorpayInstance = new Razorpay(options as any);
       razorpayInstance.on("payment.failed", () => {
         setPaymentResult({ status: "failed" });
       });
@@ -296,11 +314,17 @@ export const usePayment = () => {
       if (import.meta.env.DEV) {
         console.error("Payment error:", error);
       }
-      setPaymentResult({ status: "failed" });
+      setPaymentResult({ status: "failed", errorMessage: 
+        error instanceof Error && error.message === "SESSION_EXPIRED"
+          ? "Your session has expired. Please log in again."
+          : error instanceof Error 
+            ? error.message 
+            : "Something went wrong. Please try again."
+      });
     } finally {
       setIsProcessing(false);
     }
-  }, [Razorpay, items, user, token, clearCart, syncCartToServer, verifyPayment]);
+  }, [Razorpay, items, user, token, clearCart, syncCartToServer, verifyPayment, logout]);
 
   /** Called when the DemoPaymentModal's animation completes */
   const handleDemoSuccess = useCallback(async () => {

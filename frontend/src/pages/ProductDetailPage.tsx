@@ -27,6 +27,7 @@ interface ReviewData {
   title: string;
   comment: string | null;
   user_name: string;
+  is_verified_purchase?: boolean;
   created_at: string;
 }
 
@@ -670,35 +671,36 @@ const ProductDetailPage: React.FC = () => {
                   </Box>
                   <Box>
                     <Text fontSize="sm" fontWeight="600" color="gray.700" mb={1}>Title</Text>
-                    <Box
-                      as="input"
-                      w="100%"
-                      px={3}
-                      py={2}
-                      borderRadius="lg"
-                      border="1px solid"
-                      borderColor="gray.300"
-                      fontSize="sm"
+                    <input
+                      style={{
+                        width: "100%",
+                        padding: "8px 12px",
+                        borderRadius: "8px",
+                        border: "1px solid #d1d5db",
+                        fontSize: "14px",
+                        outline: "none",
+                      }}
                       placeholder="e.g. Excellent quality!"
                       value={reviewForm.title}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setReviewForm({ ...reviewForm, title: e.target.value })}
+                      onChange={(e) => setReviewForm({ ...reviewForm, title: e.target.value })}
                     />
                   </Box>
                   <Box>
                     <Text fontSize="sm" fontWeight="600" color="gray.700" mb={1}>Comment (optional)</Text>
-                    <Box
-                      as="textarea"
-                      w="100%"
-                      px={3}
-                      py={2}
-                      borderRadius="lg"
-                      border="1px solid"
-                      borderColor="gray.300"
-                      fontSize="sm"
+                    <textarea
+                      style={{
+                        width: "100%",
+                        padding: "8px 12px",
+                        borderRadius: "8px",
+                        border: "1px solid #d1d5db",
+                        fontSize: "14px",
+                        resize: "vertical",
+                        outline: "none",
+                      }}
                       placeholder="Share your experience..."
                       rows={3}
                       value={reviewForm.comment}
-                      onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReviewForm({ ...reviewForm, comment: e.target.value })}
+                      onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
                     />
                   </Box>
                   {reviewError && <Text fontSize="xs" color="red.500">{reviewError}</Text>}
@@ -758,19 +760,43 @@ const ProductDetailPage: React.FC = () => {
                 {reviews.map((rev) => (
                   <Box key={rev.id} bg="gray.50" p={4} borderRadius="xl" border="1px solid" borderColor="gray.200">
                     <HStack justify="space-between" mb={2}>
-                      <VStack align="start" gap={0}>
-                        <HStack gap={1}>
-                          {[1, 2, 3, 4, 5].map((s) => (
-                            <Text key={s} fontSize="sm" color={s <= rev.rating ? "#f59e0b" : "gray.300"}>★</Text>
-                          ))}
-                          <Text fontSize="sm" fontWeight="700" color="gray.800" ml={1}>{rev.title}</Text>
-                        </HStack>
-                        <Text fontSize="xs" color="gray.500">
-                          by {rev.user_name} · {new Date(rev.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                        </Text>
-                      </VStack>
+                      <HStack gap={3}>
+                        {/* Avatar */}
+                        <Box
+                          w="36px"
+                          h="36px"
+                          borderRadius="full"
+                          bg="linear-gradient(135deg, #f97316 0%, #ea580c 100%)"
+                          display="flex"
+                          alignItems="center"
+                          justifyContent="center"
+                          flexShrink={0}
+                        >
+                          <Text fontSize="sm" fontWeight="800" color="white">
+                            {rev.user_name.charAt(0).toUpperCase()}
+                          </Text>
+                        </Box>
+                        <VStack align="start" gap={0}>
+                          <HStack gap={1}>
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <Text key={s} fontSize="sm" color={s <= rev.rating ? "#f59e0b" : "gray.300"}>★</Text>
+                            ))}
+                            <Text fontSize="sm" fontWeight="700" color="gray.800" ml={1}>{rev.title}</Text>
+                          </HStack>
+                          <HStack gap={2}>
+                            <Text fontSize="xs" color="gray.500">
+                              by {rev.user_name} · {new Date(rev.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                            </Text>
+                            {rev.is_verified_purchase && (
+                              <Text fontSize="xs" color="#10b981" fontWeight="600">
+                                ✓ Verified Purchase
+                              </Text>
+                            )}
+                          </HStack>
+                        </VStack>
+                      </HStack>
                     </HStack>
-                    {rev.comment && <Text fontSize="sm" color="gray.600" lineHeight="1.7">{rev.comment}</Text>}
+                    {rev.comment && <Text fontSize="sm" color="gray.600" lineHeight="1.7" ml="48px">{rev.comment}</Text>}
                   </Box>
                 ))}
               </VStack>

@@ -16,20 +16,13 @@ import {
   Spinner,
   Badge,
   Separator,
-  Toaster,
-  createToaster,
-  Toast,
 } from "@chakra-ui/react";
 import { motion } from "framer-motion";
 import { useVehicleStore } from "../store/vehicleStore";
 import { useProductStore } from "../store/productStore";
+import { toaster } from "./ui/toaster";
 
 const MotionBox = motion.create(Box);
-
-const toaster = createToaster({
-  placement: "bottom-end",
-  pauseOnPageIdle: true,
-});
 
 const VehicleSelector: React.FC = () => {
   const {
@@ -146,18 +139,7 @@ const VehicleSelector: React.FC = () => {
       width="100%"
       mb={8}
     >
-      <Toaster toaster={toaster}>
-        {(toast) => (
-          <Toast.Root>
-            <Toast.Indicator />
-            <Box flex="1">
-              <Toast.Title>{toast.title}</Toast.Title>
-              <Toast.Description>{toast.description}</Toast.Description>
-            </Box>
-            <Toast.CloseTrigger />
-          </Toast.Root>
-        )}
-      </Toaster>
+
       <Container maxW="container.lg" px={0}>
         <Box
           bg="white"

@@ -585,6 +585,68 @@ PRODUCTS = [
         "available_colors": json.dumps(["Black", "Silver"]),
         "available_sizes": json.dumps(["Universal"]),
     },
+
+    # --- Extra curated products (6) ---
+    {
+        "name": "Engine Guard Combo with Highway Footrest",
+        "description": "Dual-purpose engine guard with integrated foldable highway footrest for long-distance comfort. Reinforced tube structure with anti-corrosion coating.",
+        "price": 7299,
+        "category": "Engine Guard",
+        "sku": "EG-HF-005",
+        "quantity_in_stock": 14,
+        "available_colors": json.dumps(["Matte Black", "Silver"]),
+        "available_sizes": json.dumps(["Universal"]),
+    },
+    {
+        "name": "Fog Light Clamp Pro with Relay Harness",
+        "description": "Heavy-duty fog light clamp kit with premium relay harness and waterproof connectors. Designed for vibration-heavy Indian roads.",
+        "price": 3199,
+        "category": "Fog Lights",
+        "sku": "FL-CL-005",
+        "quantity_in_stock": 37,
+        "available_colors": json.dumps(["Black"]),
+        "available_sizes": json.dumps(["Universal"]),
+    },
+    {
+        "name": "Touring Top Box Backrest Pad",
+        "description": "Ergonomic top box backrest pad compatible with most 45L and 55L boxes. Adds pillion comfort during long rides and weekend touring.",
+        "price": 1299,
+        "category": "Top Box",
+        "sku": "TB-BR-005",
+        "quantity_in_stock": 54,
+        "available_colors": json.dumps(["Black"]),
+        "available_sizes": json.dumps(["Universal"]),
+    },
+    {
+        "name": "Adjustable Touring Visor Spoiler",
+        "description": "Clip-on adjustable visor spoiler for reducing wind buffeting at highway speeds. Multi-angle articulation with quick clamp lock.",
+        "price": 1499,
+        "category": "Visor",
+        "sku": "WS-SP-005",
+        "quantity_in_stock": 47,
+        "available_colors": json.dumps(["Smoked", "Clear"]),
+        "available_sizes": json.dumps(["Universal"]),
+    },
+    {
+        "name": "Frame Slider with Metal Core",
+        "description": "Impact-focused frame slider kit with replaceable UHMW pucks and aerospace-grade metal core. Built for aggressive street riding.",
+        "price": 2799,
+        "category": "Frame Slider",
+        "sku": "FS-MC-005",
+        "quantity_in_stock": 24,
+        "available_colors": json.dumps(["Black", "Orange", "Blue"]),
+        "available_sizes": json.dumps(["M", "L"]),
+    },
+    {
+        "name": "Universal Handlebar Crossbar Mount",
+        "description": "CNC handlebar crossbar mount for phone, GPS, and action camera accessories. Adds stability and declutters the cockpit area.",
+        "price": 999,
+        "category": "Mounts",
+        "sku": "MM-CB-005",
+        "quantity_in_stock": 66,
+        "available_colors": json.dumps(["Black", "Silver"]),
+        "available_sizes": json.dumps(["Universal"]),
+    },
 ]
 
 
@@ -718,15 +780,18 @@ async def seed():
             # Add 2-4 reviews per product
             review_count = 0
             for pid in product_ids:
-                num_reviews = random.randint(2, 4)
+                num_reviews = random.randint(3, 6)
                 reviewers = random.sample(reviewer_ids, min(num_reviews, len(reviewer_ids)))
                 for uid in reviewers:
+                    selected_comment = random.choice(REVIEW_COMMENTS)
                     review = Review(
                         product_id=pid,
                         user_id=uid,
-                        rating=random.choices([5, 4, 3, 4, 5], weights=[30, 30, 15, 15, 10])[0],
+                        rating=random.choices([5, 4, 3, 2, 1], weights=[34, 32, 18, 10, 6])[0],
                         title=random.choice(REVIEW_TITLES),
-                        comment=random.choice(REVIEW_COMMENTS),
+                        text=selected_comment,
+                        comment=selected_comment,
+                        is_approved=True,
                     )
                     review_session.add(review)
                     review_count += 1

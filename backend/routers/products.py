@@ -15,7 +15,7 @@ from sqlalchemy.orm import selectinload
 from database import get_session
 from models import (
     Product, ProductVehicleModel, VehicleModel, Brand,
-    ProductRead, ProductDetailRead, VehicleModelBrief, CategoryInfo,
+    ProductRead, ProductDetailRead, VehicleModelBrief, CategoryInfo, Review,
 )
 
 router = APIRouter(prefix="/products", tags=["products"])
@@ -58,7 +58,20 @@ async def get_categories(session: AsyncSession = Depends(get_session)):
     return categories
 
 
-def _product_to_read(product: Product) -> ProductRead:
+async def _review_stats(session: AsyncSession, product_id: int) -> tuple[float, int]:
+    result = await session.execute(
+        select(
+            func.count(Review.id).label("count"),
+            func.avg(Review.rating).label("avg"),
+        ).where(Review.product_id == product_id)
+    )
+    row = result.one()
+    count = int(row.count or 0)
+    avg = round(float(row.avg or 0), 1)
+    return avg, count
+
+
+def _product_to_read(product: Product, avg_rating: float = 0, review_count: int = 0) -> ProductRead:
     """Convert a Product ORM object to ProductRead with parsed colors/sizes"""
     return ProductRead(
         id=product.id,
@@ -66,6 +79,7 @@ def _product_to_read(product: Product) -> ProductRead:
         name=product.name,
         description=product.description,
         price=product.price,
+        quantity_in_stock=product.quantity_in_stock,
         category=product.category,
         image_url=product.image_url,
         thumbnail_url=product.thumbnail_url,
@@ -74,6 +88,20 @@ def _product_to_read(product: Product) -> ProductRead:
         available_colors=product.colors_list,
         available_sizes=product.sizes_list,
         color_images=product.color_images_dict,
+        avg_rating=avg_rating,
+        review_count=review_count,
+    )
+
+
+def _review_stats_subquery():
+    return (
+        select(
+            Review.product_id.label("product_id"),
+            func.count(Review.id).label("review_count"),
+            func.coalesce(func.avg(Review.rating), 0).label("avg_rating"),
+        )
+        .group_by(Review.product_id)
+        .subquery()
     )
 
 
@@ -87,7 +115,16 @@ async def get_all_products(
     session: AsyncSession = Depends(get_session),
 ):
     """Browse all active products with optional filtering, search, and sorting"""
-    stmt = select(Product).where(Product.is_active == True)
+    review_stats = _review_stats_subquery()
+    stmt = (
+        select(
+            Product,
+            func.coalesce(review_stats.c.review_count, 0).label("review_count"),
+            func.coalesce(review_stats.c.avg_rating, 0).label("avg_rating"),
+        )
+        .outerjoin(review_stats, review_stats.c.product_id == Product.id)
+        .where(Product.is_active == True)
+    )
 
     # Text search filter
     if q and q.strip():
@@ -115,8 +152,11 @@ async def get_all_products(
     stmt = stmt.offset(offset).limit(limit)
 
     result = await session.execute(stmt)
-    products = result.scalars().all()
-    return [_product_to_read(p) for p in products]
+    rows = result.all()
+    return [
+        _product_to_read(product, round(float(avg or 0), 1), int(count or 0))
+        for product, count, avg in rows
+    ]
 
 
 @router.get("/{product_id}", response_model=ProductDetailRead)
@@ -147,6 +187,8 @@ async def get_product_detail(
             brand_name=vm.brand.name,
         ))
 
+    avg_rating, review_count = await _review_stats(session, product.id)
+
     return ProductDetailRead(
         id=product.id,
         product_id=product.product_id,
@@ -164,6 +206,8 @@ async def get_product_detail(
         available_sizes=product.sizes_list,
         color_images=product.color_images_dict,
         compatible_vehicles=compatible,
+        avg_rating=avg_rating,
+        review_count=review_count,
     )
 
 
@@ -175,10 +219,16 @@ async def get_products(
     session: AsyncSession = Depends(get_session),
 ):
     """Get products compatible with a specific vehicle model"""
+    review_stats = _review_stats_subquery()
     stmt = (
-        select(Product)
+        select(
+            Product,
+            func.coalesce(review_stats.c.review_count, 0).label("review_count"),
+            func.coalesce(review_stats.c.avg_rating, 0).label("avg_rating"),
+        )
         .join(ProductVehicleModel, Product.id == ProductVehicleModel.product_id)
         .join(VehicleModel, VehicleModel.id == ProductVehicleModel.vehicle_model_id)
+        .outerjoin(review_stats, review_stats.c.product_id == Product.id)
         .where(
             and_(
                 VehicleModel.brand_id == brand_id,
@@ -198,5 +248,8 @@ async def get_products(
         stmt = stmt.where(Product.category == category)
 
     result = await session.execute(stmt)
-    products = result.scalars().all()
-    return [_product_to_read(p) for p in products]
+    rows = result.all()
+    return [
+        _product_to_read(product, round(float(avg or 0), 1), int(count or 0))
+        for product, count, avg in rows
+    ]

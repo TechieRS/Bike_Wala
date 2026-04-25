@@ -10,14 +10,15 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, HTTPException, Path, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 from sqlmodel import select
 from sqlalchemy import func
 
 from database import get_session
 from models import (
-    Product, ProductVehicleModel, VehicleModel, Order, Payment,
+    Product, ProductVehicleModel, VehicleModel, Order, OrderItem, Payment, Review,
     AdminProductCreate, AdminProductUpdate, AdminProductRead,
-    AdminDashboardStats, StockUpdateRequest, User,
+    AdminDashboardStats, StockUpdateRequest, ReviewModerationUpdate, User,
 )
 from routers.auth import get_admin_user
 
@@ -49,7 +50,7 @@ async def get_dashboard_stats(
         select(func.count(Product.id)).where(
             Product.is_active == True,
             Product.quantity_in_stock > 0,
-            Product.quantity_in_stock <= 10,
+            Product.quantity_in_stock < Product.reorder_threshold,
         )
     )
     low_stock_count = low_stock_result.scalar() or 0
@@ -96,31 +97,76 @@ async def get_dashboard_stats(
 # PRODUCT LISTING (admin view — includes inactive products)
 # ============================================================================
 
-def _product_to_admin_read(product: Product) -> AdminProductRead:
+def _review_stats_subquery():
+    return (
+        select(
+            Review.product_id.label("product_id"),
+            func.count(Review.id).label("review_count"),
+            func.coalesce(func.avg(Review.rating), 0).label("avg_rating"),
+        )
+        .group_by(Review.product_id)
+        .subquery()
+    )
+
+
+def _product_to_admin_read(
+    product: Product,
+    avg_rating: float = 0,
+    review_count: int = 0,
+) -> AdminProductRead:
     """Convert a Product ORM object to AdminProductRead."""
+    vehicle_model_ids = [vm.id for vm in product.vehicle_models]
     return AdminProductRead(
         id=product.id,
         product_id=product.product_id,
+        title=product.title or product.name,
         name=product.name,
         description=product.description,
         price=product.price,
+        cost_price=product.cost_price,
         quantity_in_stock=product.quantity_in_stock,
+        reorder_threshold=product.reorder_threshold,
+        stock_status=product.stock_status,
         category=product.category,
         image_url=product.image_url,
         thumbnail_url=product.thumbnail_url,
+        image_urls=product.image_urls_list,
         sku=product.sku,
+        bike_model_compatibility=product.bike_model_compatibility_list,
         is_active=product.is_active,
         available_colors=product.colors_list,
         available_sizes=product.sizes_list,
         color_images=product.color_images_dict,
+        vehicle_model_ids=vehicle_model_ids,
+        avg_rating=round(float(avg_rating or 0), 1),
+        review_count=int(review_count or 0),
         created_at=product.created_at,
         updated_at=product.updated_at,
     )
 
 
+async def _load_product_for_admin_read(
+    session: AsyncSession,
+    product_id: int,
+) -> tuple[Product, int, float] | None:
+    review_stats = _review_stats_subquery()
+    result = await session.execute(
+        select(
+            Product,
+            func.coalesce(review_stats.c.review_count, 0).label("review_count"),
+            func.coalesce(review_stats.c.avg_rating, 0).label("avg_rating"),
+        )
+        .outerjoin(review_stats, review_stats.c.product_id == Product.id)
+        .where(Product.id == product_id)
+        .options(selectinload(Product.vehicle_models))
+    )
+    row = result.one_or_none()
+    return row
+
+
 @router.get("/products", response_model=list[AdminProductRead])
 async def list_admin_products(
-    search: Optional[str] = Query(None, description="Search by name or SKU"),
+    search: Optional[str] = Query(None, description="Search by title/name or SKU"),
     category: Optional[str] = Query(None, description="Filter by category"),
     status: Optional[str] = Query(None, description="active, inactive, low_stock, out_of_stock"),
     page: int = Query(1, ge=1),
@@ -129,13 +175,24 @@ async def list_admin_products(
     session: AsyncSession = Depends(get_session),
 ):
     """List all products for admin management (includes inactive)."""
-    stmt = select(Product)
+    review_stats = _review_stats_subquery()
+    stmt = (
+        select(
+            Product,
+            func.coalesce(review_stats.c.review_count, 0).label("review_count"),
+            func.coalesce(review_stats.c.avg_rating, 0).label("avg_rating"),
+        )
+        .outerjoin(review_stats, review_stats.c.product_id == Product.id)
+        .options(selectinload(Product.vehicle_models))
+    )
 
     # Search filter
     if search:
         search_term = f"%{search}%"
         stmt = stmt.where(
-            (Product.name.ilike(search_term)) | (Product.sku.ilike(search_term))
+            (Product.title.ilike(search_term))
+            | (Product.name.ilike(search_term))
+            | (Product.sku.ilike(search_term))
         )
 
     # Category filter
@@ -151,7 +208,7 @@ async def list_admin_products(
         stmt = stmt.where(
             Product.is_active == True,
             Product.quantity_in_stock > 0,
-            Product.quantity_in_stock <= 10,
+            Product.quantity_in_stock < Product.reorder_threshold,
         )
     elif status == "out_of_stock":
         stmt = stmt.where(
@@ -164,8 +221,8 @@ async def list_admin_products(
     stmt = stmt.order_by(Product.updated_at.desc()).offset(offset).limit(limit)
 
     result = await session.execute(stmt)
-    products = result.scalars().all()
-    return [_product_to_admin_read(p) for p in products]
+    rows = result.all()
+    return [_product_to_admin_read(product, avg, count) for product, count, avg in rows]
 
 
 # ============================================================================
@@ -187,14 +244,22 @@ async def create_product(
         raise HTTPException(status_code=400, detail="SKU already exists")
 
     product = Product(
+        title=payload.title or payload.name,
         name=payload.name,
         description=payload.description,
         price=payload.price,
+        cost_price=payload.cost_price,
         category=payload.category,
         sku=payload.sku,
         quantity_in_stock=payload.quantity_in_stock,
+        reorder_threshold=payload.reorder_threshold,
         image_url=payload.image_url or "/static/products/fallback.svg",
         thumbnail_url=payload.thumbnail_url or "/static/products/fallback.svg",
+        image_urls=json.dumps(payload.image_urls) if payload.image_urls else None,
+        bike_model_compatibility=(
+            json.dumps(payload.bike_model_compatibility)
+            if payload.bike_model_compatibility else None
+        ),
         available_colors=json.dumps(payload.available_colors) if payload.available_colors else None,
         available_sizes=json.dumps(payload.available_sizes) if payload.available_sizes else None,
         color_images=json.dumps(payload.color_images) if payload.color_images else None,
@@ -209,8 +274,11 @@ async def create_product(
             session.add(link)
 
     await session.commit()
-    await session.refresh(product)
-    return _product_to_admin_read(product)
+    loaded = await _load_product_for_admin_read(session, product.id)
+    if not loaded:
+        raise HTTPException(status_code=500, detail="Product created but could not be loaded")
+    product, review_count, avg_rating = loaded
+    return _product_to_admin_read(product, avg_rating, review_count)
 
 
 # ============================================================================
@@ -243,6 +311,12 @@ async def update_product(
     if "color_images" in update_data:
         c_imgs = update_data.pop("color_images")
         product.color_images = json.dumps(c_imgs) if c_imgs else None
+    if "image_urls" in update_data:
+        image_urls = update_data.pop("image_urls")
+        product.image_urls = json.dumps(image_urls) if image_urls else None
+    if "bike_model_compatibility" in update_data:
+        compat = update_data.pop("bike_model_compatibility")
+        product.bike_model_compatibility = json.dumps(compat) if compat else None
 
     # Handle vehicle model IDs
     if "vehicle_model_ids" in update_data:
@@ -272,11 +346,18 @@ async def update_product(
     for field, value in update_data.items():
         setattr(product, field, value)
 
+    # Keep legacy `name` synchronized when admin updates title only.
+    if payload.title is not None and payload.name is None:
+        product.name = payload.title
+
     product.updated_at = datetime.now(timezone.utc)
     session.add(product)
     await session.commit()
-    await session.refresh(product)
-    return _product_to_admin_read(product)
+    loaded = await _load_product_for_admin_read(session, product.id)
+    if not loaded:
+        raise HTTPException(status_code=500, detail="Product updated but could not be loaded")
+    product, review_count, avg_rating = loaded
+    return _product_to_admin_read(product, avg_rating, review_count)
 
 
 # ============================================================================
@@ -323,8 +404,11 @@ async def update_stock(
     product.updated_at = datetime.now(timezone.utc)
     session.add(product)
     await session.commit()
-    await session.refresh(product)
-    return _product_to_admin_read(product)
+    loaded = await _load_product_for_admin_read(session, product.id)
+    if not loaded:
+        raise HTTPException(status_code=500, detail="Product updated but could not be loaded")
+    product, review_count, avg_rating = loaded
+    return _product_to_admin_read(product, avg_rating, review_count)
 
 
 # ============================================================================
@@ -606,6 +690,10 @@ async def list_admin_customers(
 async def list_admin_reviews(
     product_id: Optional[int] = Query(None, description="Filter by product"),
     rating: Optional[int] = Query(None, ge=1, le=5, description="Filter by rating"),
+    moderation_status: Optional[str] = Query(
+        None,
+        description="pending, approved, hidden",
+    ),
     page: int = Query(1, ge=1),
     limit: int = Query(50, ge=1, le=100),
     admin: User = Depends(get_admin_user),
@@ -614,8 +702,28 @@ async def list_admin_reviews(
     """List all reviews for admin management."""
     from models import Review
 
+    verified_purchase_subq = (
+        select(OrderItem.id)
+        .join(Order, OrderItem.order_id == Order.id)
+        .where(
+            (OrderItem.product_id == Review.product_id)
+            & (Order.user_id == Review.user_id)
+            & (Order.status.in_(["CONFIRMED", "SHIPPED", "DELIVERED"]))
+        )
+        .correlate(Review)
+        .exists()
+    )
+
     stmt = (
-        select(Review, Product.name.label("product_name"), Product.image_url.label("product_image"), User.first_name, User.last_name, User.email)
+        select(
+            Review,
+            Product.name.label("product_name"),
+            Product.image_url.label("product_image"),
+            User.first_name,
+            User.last_name,
+            User.email,
+            verified_purchase_subq.label("is_verified_purchase"),
+        )
         .join(Product, Review.product_id == Product.id)
         .join(User, Review.user_id == User.id)
     )
@@ -624,6 +732,12 @@ async def list_admin_reviews(
         stmt = stmt.where(Review.product_id == product_id)
     if rating:
         stmt = stmt.where(Review.rating == rating)
+    if moderation_status == "pending":
+        stmt = stmt.where(Review.is_approved == False, Review.is_hidden == False)
+    elif moderation_status == "approved":
+        stmt = stmt.where(Review.is_approved == True, Review.is_hidden == False)
+    elif moderation_status == "hidden":
+        stmt = stmt.where(Review.is_hidden == True)
 
     offset = (page - 1) * limit
     stmt = stmt.order_by(Review.created_at.desc()).offset(offset).limit(limit)
@@ -641,11 +755,58 @@ async def list_admin_reviews(
             "user_email": email,
             "rating": review.rating,
             "title": review.title,
+            "text": review.text,
             "comment": review.comment,
+            "is_approved": review.is_approved,
+            "is_hidden": review.is_hidden,
+            "admin_reply": review.admin_reply,
+            "is_verified_purchase": bool(is_verified_purchase),
             "created_at": review.created_at.isoformat() if review.created_at else None,
+            "updated_at": review.updated_at.isoformat() if review.updated_at else None,
+            "moderated_at": review.moderated_at.isoformat() if review.moderated_at else None,
         }
-        for review, product_name, product_image, first_name, last_name, email in rows
+        for review, product_name, product_image, first_name, last_name, email, is_verified_purchase in rows
     ]
+
+
+@router.patch("/reviews/{review_id}/moderate")
+async def moderate_admin_review(
+    payload: ReviewModerationUpdate,
+    review_id: int = Path(...),
+    admin: User = Depends(get_admin_user),
+    session: AsyncSession = Depends(get_session),
+):
+    """Approve, hide, or reply to a review."""
+    result = await session.execute(select(Review).where(Review.id == review_id))
+    review = result.scalar_one_or_none()
+    if not review:
+        raise HTTPException(status_code=404, detail="Review not found")
+
+    updates = payload.model_dump(exclude_unset=True)
+    if not updates:
+        raise HTTPException(status_code=400, detail="No moderation fields provided")
+
+    if "is_approved" in updates:
+        review.is_approved = bool(updates["is_approved"])
+    if "is_hidden" in updates:
+        review.is_hidden = bool(updates["is_hidden"])
+    if "admin_reply" in updates:
+        review.admin_reply = updates["admin_reply"]
+
+    review.moderated_by_user_id = admin.id
+    review.moderated_at = datetime.now(timezone.utc)
+    review.updated_at = datetime.now(timezone.utc)
+    session.add(review)
+    await session.commit()
+
+    return {
+        "detail": "Review moderation updated",
+        "review_id": review.id,
+        "is_approved": review.is_approved,
+        "is_hidden": review.is_hidden,
+        "admin_reply": review.admin_reply,
+        "moderated_at": review.moderated_at.isoformat() if review.moderated_at else None,
+    }
 
 
 @router.delete("/reviews/{review_id}")
@@ -665,4 +826,3 @@ async def delete_admin_review(
     await session.delete(review)
     await session.commit()
     return {"detail": "Review deleted", "review_id": review_id}
-

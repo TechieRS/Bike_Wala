@@ -5,7 +5,7 @@
  * BrandCarousel → Category Filter → ProductGrid → TrustBadges → Cart Summary
  */
 
-import React from "react";
+import React, { useEffect } from "react";
 import { Box, Text, VStack, HStack, Button, Container } from "@chakra-ui/react";
 import { motion } from "framer-motion";
 import HeroCarousel from "../components/HeroCarousel";
@@ -22,8 +22,15 @@ import { useCartStore } from "../store/cartStore";
 const MotionBox = motion.create(Box);
 
 const HomePage: React.FC = () => {
-  const { products, selectedCategory, filterByCategory } = useProductStore();
+  const { products, selectedCategory, filterByCategory, fetchAllProducts } = useProductStore();
   const { totalItems, totalAmount } = useCartStore();
+
+  // Load featured products on mount if none are loaded
+  useEffect(() => {
+    if (products.length === 0) {
+      fetchAllProducts();
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const categories = ["All", ...new Set(products.map((p) => p.category))];
 
@@ -52,11 +59,11 @@ const HomePage: React.FC = () => {
           {/* Section Header */}
           <Box textAlign="center">
             <Text fontSize="2xl" fontWeight="700" color="gray.900">
-              {products.length > 0 ? "Products for Your Bike" : "New Arrivals"}
+              {products.length > 0 ? "Featured Accessories" : "Browse Our Catalog"}
             </Text>
             <Text fontSize="sm" color="gray.500" mt={1}>
               {products.length > 0
-                ? "Compatible accessories for your selected vehicle"
+                ? "Top-quality accessories for your motorcycle"
                 : "Select your bike above to find the perfect accessories"}
             </Text>
           </Box>

@@ -164,17 +164,30 @@ const Navbar: React.FC = () => {
               {user ? (
                 <HStack gap={3}>
                   {user.is_admin && (
-                    <Link to="/admin" style={{ textDecoration: "none" }}>
-                      <Text
-                        fontSize="xs"
-                        color="#10b981"
-                        fontWeight="700"
-                        cursor="pointer"
-                        _hover={{ textDecoration: "underline" }}
-                      >
-                        ⚡ Admin
-                      </Text>
-                    </Link>
+                    <>
+                      <Link to="/inventory" style={{ textDecoration: "none" }}>
+                        <Text
+                          fontSize="xs"
+                          color="#10b981"
+                          fontWeight="700"
+                          cursor="pointer"
+                          _hover={{ textDecoration: "underline" }}
+                        >
+                          Inventory
+                        </Text>
+                      </Link>
+                      <Link to="/admin" style={{ textDecoration: "none" }}>
+                        <Text
+                          fontSize="xs"
+                          color="#60a5fa"
+                          fontWeight="700"
+                          cursor="pointer"
+                          _hover={{ textDecoration: "underline" }}
+                        >
+                          Admin
+                        </Text>
+                      </Link>
+                    </>
                   )}
                   <Link to="/account" style={{ textDecoration: "none" }}>
                     <Text
@@ -184,7 +197,7 @@ const Navbar: React.FC = () => {
                       cursor="pointer"
                       _hover={{ textDecoration: "underline" }}
                     >
-                      {user.first_name}
+                      My Account
                     </Text>
                   </Link>
                   <Text

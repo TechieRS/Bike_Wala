@@ -51,9 +51,10 @@ const AdminLayout: React.FC = () => {
 
   const renderNavItems = () =>
     NAV_ITEMS.map((item) => {
-      const isActive = item.to === "/admin"
-        ? location.pathname === "/admin"
-        : location.pathname.startsWith(item.to);
+      const isActive =
+        item.to === "/admin"
+          ? location.pathname === "/admin"
+          : location.pathname.startsWith(item.to);
 
       return (
         <Link key={item.to} to={item.to} style={{ textDecoration: "none" }}>
@@ -63,7 +64,11 @@ const AdminLayout: React.FC = () => {
             py={3}
             borderRadius="xl"
             bg={isActive ? "rgba(249,115,22,0.12)" : "transparent"}
-            border={isActive ? "1px solid rgba(249,115,22,0.25)" : "1px solid transparent"}
+            border={
+              isActive
+                ? "1px solid rgba(249,115,22,0.25)"
+                : "1px solid transparent"
+            }
             _hover={{
               bg: isActive ? "rgba(249,115,22,0.15)" : "rgba(255,255,255,0.04)",
             }}
@@ -116,12 +121,26 @@ const AdminLayout: React.FC = () => {
       >
         <Box px={6} mb={8}>
           <Link to="/admin" style={{ textDecoration: "none" }}>
-            <Text fontSize="2xl" fontWeight="900" color="white" letterSpacing="-0.035em">
-              Bike<Text as="span" color="#f97316">wala</Text>
+            <Text
+              fontSize="2xl"
+              fontWeight="900"
+              color="white"
+              letterSpacing="-0.035em"
+            >
+              Bike
+              <Text as="span" color="#f97316">
+                wala
+              </Text>
             </Text>
             <HStack mt={1} gap={2}>
               <Circle size="7px" bg="#34d399" />
-              <Text fontSize="2xs" color="#a7f3d0" letterSpacing="0.12em" textTransform="uppercase" fontWeight="700">
+              <Text
+                fontSize="2xs"
+                color="#a7f3d0"
+                letterSpacing="0.12em"
+                textTransform="uppercase"
+                fontWeight="700"
+              >
                 Track Control Active
               </Text>
             </HStack>
@@ -135,12 +154,25 @@ const AdminLayout: React.FC = () => {
         <Box mx={6} my={6} borderBottom="1px solid rgba(255,255,255,0.16)" />
 
         <Box px={6} mb={6}>
-          <Text fontSize="2xs" color="whiteAlpha.500" textTransform="uppercase" letterSpacing="0.12em" mb={2}>
+          <Text
+            fontSize="2xs"
+            color="whiteAlpha.500"
+            textTransform="uppercase"
+            letterSpacing="0.12em"
+            mb={2}
+          >
             Pit Actions
           </Text>
           <SimpleGrid columns={1} gap={2}>
             <Link to="/admin/products/new" style={{ textDecoration: "none" }}>
-              <Button size="sm" w="full" bg="#f97316" color="white" _hover={{ bg: "#ea580c" }} borderRadius="xl">
+              <Button
+                size="sm"
+                w="full"
+                bg="#f97316"
+                color="white"
+                _hover={{ bg: "#ea580c" }}
+                borderRadius="xl"
+              >
                 + Add Product
               </Button>
             </Link>
@@ -197,15 +229,25 @@ const AdminLayout: React.FC = () => {
         </VStack>
 
         <Box position="absolute" bottom={6} left={0} right={0} px={6}>
-          <HStack bg="rgba(255,255,255,0.04)" borderRadius="xl" px={3} py={3} gap={3}>
+          <HStack
+            bg="rgba(255,255,255,0.04)"
+            borderRadius="xl"
+            px={3}
+            py={3}
+            gap={3}
+          >
             <Circle size="32px" bg="#f97316" flexShrink={0}>
               <Text fontSize="sm" fontWeight="800" color="white">
                 {user.first_name.charAt(0)}
               </Text>
             </Circle>
             <VStack align="start" gap={0} overflow="hidden">
-              <Text fontSize="xs" fontWeight="600" color="white" truncate>{user.first_name}</Text>
-              <Text fontSize="2xs" color="whiteAlpha.500" truncate>{user.email}</Text>
+              <Text fontSize="xs" fontWeight="600" color="white" truncate>
+                {user.first_name}
+              </Text>
+              <Text fontSize="2xs" color="whiteAlpha.500" truncate>
+                {user.email}
+              </Text>
             </VStack>
           </HStack>
         </Box>
@@ -236,12 +278,26 @@ const AdminLayout: React.FC = () => {
           >
             <HStack px={6} mb={6} justify="space-between">
               <Box>
-                <Text fontSize="xl" fontWeight="800" color="white" letterSpacing="-0.03em">
-                  Bike<Text as="span" color="#f97316">wala</Text>
+                <Text
+                  fontSize="xl"
+                  fontWeight="800"
+                  color="white"
+                  letterSpacing="-0.03em"
+                >
+                  Bike
+                  <Text as="span" color="#f97316">
+                    wala
+                  </Text>
                 </Text>
                 <HStack mt={1} gap={2}>
                   <Circle size="7px" bg="#34d399" />
-                  <Text fontSize="2xs" color="#a7f3d0" letterSpacing="0.1em" textTransform="uppercase" fontWeight="700">
+                  <Text
+                    fontSize="2xs"
+                    color="#a7f3d0"
+                    letterSpacing="0.1em"
+                    textTransform="uppercase"
+                    fontWeight="700"
+                  >
                     Track Control Active
                   </Text>
                 </HStack>
@@ -262,11 +318,21 @@ const AdminLayout: React.FC = () => {
               {renderNavItems()}
             </VStack>
 
-            <Box mx={6} my={6} borderBottom="1px solid rgba(255,255,255,0.16)" />
+            <Box
+              mx={6}
+              my={6}
+              borderBottom="1px solid rgba(255,255,255,0.16)"
+            />
 
             <VStack align="stretch" px={6} mb={5} gap={2}>
               <Link to="/admin/products/new" style={{ textDecoration: "none" }}>
-                <Button size="sm" w="full" bg="#f97316" color="white" _hover={{ bg: "#ea580c" }}>
+                <Button
+                  size="sm"
+                  w="full"
+                  bg="#f97316"
+                  color="white"
+                  _hover={{ bg: "#ea580c" }}
+                >
                   + Add Product
                 </Button>
               </Link>
@@ -286,9 +352,17 @@ const AdminLayout: React.FC = () => {
 
             <VStack align="stretch" gap={1} px={3}>
               <Link to="/" style={{ textDecoration: "none" }}>
-                <HStack gap={3} px={4} py={3} borderRadius="xl" _hover={{ bg: "rgba(255,255,255,0.04)" }}>
+                <HStack
+                  gap={3}
+                  px={4}
+                  py={3}
+                  borderRadius="xl"
+                  _hover={{ bg: "rgba(255,255,255,0.04)" }}
+                >
                   <Text fontSize="md">🏪</Text>
-                  <Text fontSize="sm" fontWeight="500" color="whiteAlpha.500">Back to Store</Text>
+                  <Text fontSize="sm" fontWeight="500" color="whiteAlpha.500">
+                    Back to Store
+                  </Text>
                 </HStack>
               </Link>
               <HStack
@@ -303,18 +377,32 @@ const AdminLayout: React.FC = () => {
                 cursor="pointer"
               >
                 <Text fontSize="md">↩</Text>
-                <Text fontSize="sm" fontWeight="500" color="#fca5a5">Logout</Text>
+                <Text fontSize="sm" fontWeight="500" color="#fca5a5">
+                  Logout
+                </Text>
               </HStack>
             </VStack>
 
             <Box px={6} mt={6}>
-              <HStack bg="rgba(255,255,255,0.04)" borderRadius="xl" px={3} py={3} gap={3}>
+              <HStack
+                bg="rgba(255,255,255,0.04)"
+                borderRadius="xl"
+                px={3}
+                py={3}
+                gap={3}
+              >
                 <Circle size="32px" bg="#f97316" flexShrink={0}>
-                  <Text fontSize="sm" fontWeight="800" color="white">{user.first_name.charAt(0)}</Text>
+                  <Text fontSize="sm" fontWeight="800" color="white">
+                    {user.first_name.charAt(0)}
+                  </Text>
                 </Circle>
                 <VStack align="start" gap={0} overflow="hidden">
-                  <Text fontSize="xs" fontWeight="600" color="white" truncate>{user.first_name}</Text>
-                  <Text fontSize="2xs" color="whiteAlpha.500" truncate>{user.email}</Text>
+                  <Text fontSize="xs" fontWeight="600" color="white" truncate>
+                    {user.first_name}
+                  </Text>
+                  <Text fontSize="2xs" color="whiteAlpha.500" truncate>
+                    {user.email}
+                  </Text>
                 </VStack>
               </HStack>
             </Box>
@@ -346,7 +434,11 @@ const AdminLayout: React.FC = () => {
           />
         </Box>
 
-        <motion.div initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.35 }}>
+        <motion.div
+          initial={{ y: -10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.35 }}
+        >
           <Box
             bg="linear-gradient(90deg, rgba(6,11,23,0.82) 0%, rgba(9,16,33,0.78) 55%, rgba(7,12,25,0.82) 100%)"
             py={3}
@@ -357,47 +449,70 @@ const AdminLayout: React.FC = () => {
             zIndex={200}
             backdropFilter="blur(12px)"
           >
-          <HStack justify="space-between">
-            <HStack gap={3}>
-              <Box
-                as="button"
-                onClick={() => setMobileMenuOpen(true)}
-                display={{ base: "inline-flex", lg: "none" }}
-                color="whiteAlpha.700"
-                _hover={{ color: "white" }}
-                fontSize="xl"
-                p={1}
-              >
-                ☰
-              </Box>
-              <Text fontSize={{ base: "md", md: "lg" }} fontWeight="800" color="white">
-                Bike<Text as="span" color="#f97316">wala</Text>
-              </Text>
-              <HStack
-                display={{ base: "none", md: "inline-flex" }}
-                px={2.5}
-                py={1}
-                borderRadius="full"
-                bg="rgba(6,182,212,0.15)"
-                border="1px solid rgba(6,182,212,0.38)"
-                gap={1.5}
-              >
-                <Circle size="7px" bg="#22d3ee" />
-                <Text fontSize="2xs" color="#a5f3fc" fontWeight="700" letterSpacing="0.05em">
-                  LIVE TELEMETRY
+            <HStack justify="space-between">
+              <HStack gap={3}>
+                <Box
+                  as="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  display={{ base: "inline-flex", lg: "none" }}
+                  color="whiteAlpha.700"
+                  _hover={{ color: "white" }}
+                  fontSize="xl"
+                  p={1}
+                >
+                  ☰
+                </Box>
+                <Text
+                  fontSize={{ base: "md", md: "lg" }}
+                  fontWeight="800"
+                  color="white"
+                >
+                  Bike
+                  <Text as="span" color="#f97316">
+                    wala
+                  </Text>
                 </Text>
+                <HStack
+                  display={{ base: "none", md: "inline-flex" }}
+                  px={2.5}
+                  py={1}
+                  borderRadius="full"
+                  bg="rgba(6,182,212,0.15)"
+                  border="1px solid rgba(6,182,212,0.38)"
+                  gap={1.5}
+                >
+                  <Circle size="7px" bg="#22d3ee" />
+                  <Text
+                    fontSize="2xs"
+                    color="#a5f3fc"
+                    fontWeight="700"
+                    letterSpacing="0.05em"
+                  >
+                    LIVE TELEMETRY
+                  </Text>
+                </HStack>
               </HStack>
+              <Link to="/admin/products/new" style={{ textDecoration: "none" }}>
+                <Button
+                  size="sm"
+                  bg="#f97316"
+                  color="white"
+                  _hover={{ bg: "#ea580c" }}
+                >
+                  Add Product
+                </Button>
+              </Link>
             </HStack>
-            <Link to="/admin/products/new" style={{ textDecoration: "none" }}>
-              <Button size="sm" bg="#f97316" color="white" _hover={{ bg: "#ea580c" }}>
-                Add Product
-              </Button>
-            </Link>
-          </HStack>
           </Box>
         </motion.div>
 
-        <Container maxW="container.xl" py={{ base: 4, md: 6 }} px={{ base: 4, md: 6 }} position="relative" zIndex={1}>
+        <Container
+          maxW="container.xl"
+          py={{ base: 4, md: 6 }}
+          px={{ base: 4, md: 6 }}
+          position="relative"
+          zIndex={1}
+        >
           <Outlet />
         </Container>
       </Box>

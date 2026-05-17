@@ -24,7 +24,9 @@ const config = defineConfig({
       },
       fonts: {
         heading: { value: '"Sora", "Space Grotesk", system-ui, sans-serif' },
-        body: { value: '"Plus Jakarta Sans", "Manrope", system-ui, sans-serif' },
+        body: {
+          value: '"Plus Jakarta Sans", "Manrope", system-ui, sans-serif',
+        },
       },
     },
     semanticTokens: {

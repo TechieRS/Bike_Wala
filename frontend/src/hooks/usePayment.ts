@@ -17,7 +17,7 @@ const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:8000/api";
 
 export interface PaymentResult {
-  status: "success" | "failed";
+  status: "success" | "failed" | "session_expired";
   orderId?: string;
   amount?: number; // in paise
   errorMessage?: string; // user-facing error description
@@ -314,12 +314,16 @@ export const usePayment = () => {
       if (import.meta.env.DEV) {
         console.error("Payment error:", error);
       }
-      setPaymentResult({ status: "failed", errorMessage: 
-        error instanceof Error && error.message === "SESSION_EXPIRED"
-          ? "Your session has expired. Please log in again."
-          : error instanceof Error 
-            ? error.message 
-            : "Something went wrong. Please try again."
+      setPaymentResult({
+        status: error instanceof Error && error.message === "SESSION_EXPIRED"
+          ? "session_expired"
+          : "failed",
+        errorMessage:
+          error instanceof Error && error.message === "SESSION_EXPIRED"
+            ? "Your login session has expired. Please log in again to continue."
+            : error instanceof Error
+              ? error.message
+              : "Something went wrong. Please try again.",
       });
     } finally {
       setIsProcessing(false);

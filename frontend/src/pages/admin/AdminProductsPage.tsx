@@ -31,10 +31,29 @@ const STATUS_FILTERS = [
 ];
 
 function getStockBadge(qty: number, isActive: boolean, stockStatus?: string) {
-  if (!isActive) return { color: "#6b7280", bg: "rgba(107,114,128,0.15)", label: "Inactive" };
-  if (stockStatus === "OUT_OF_STOCK" || qty === 0) return { color: "#ef4444", bg: "rgba(239,68,68,0.15)", label: "Out of Stock" };
-  if (stockStatus === "LOW_STOCK") return { color: "#eab308", bg: "rgba(234,179,8,0.15)", label: `${qty} left` };
-  return { color: "#10b981", bg: "rgba(16,185,129,0.15)", label: `${qty} in stock` };
+  if (!isActive)
+    return {
+      color: "#6b7280",
+      bg: "rgba(107,114,128,0.15)",
+      label: "Inactive",
+    };
+  if (stockStatus === "OUT_OF_STOCK" || qty === 0)
+    return {
+      color: "#ef4444",
+      bg: "rgba(239,68,68,0.15)",
+      label: "Out of Stock",
+    };
+  if (stockStatus === "LOW_STOCK")
+    return {
+      color: "#eab308",
+      bg: "rgba(234,179,8,0.15)",
+      label: `${qty} left`,
+    };
+  return {
+    color: "#10b981",
+    bg: "rgba(16,185,129,0.15)",
+    label: `${qty} in stock`,
+  };
 }
 
 type SortBy = "title" | "price" | "cost" | "stock" | "rating";
@@ -42,7 +61,13 @@ type SortBy = "title" | "price" | "cost" | "stock" | "rating";
 const AdminProductsPage: React.FC = () => {
   const { token } = useUserStore();
   const {
-    products, categories, loading, fetchProducts, fetchCategories, deleteProduct, updateStock,
+    products,
+    categories,
+    loading,
+    fetchProducts,
+    fetchCategories,
+    deleteProduct,
+    updateStock,
   } = useAdminStore();
 
   const [search, setSearch] = useState("");
@@ -84,17 +109,29 @@ const AdminProductsPage: React.FC = () => {
       await updateStock(token, productId, qty);
       setEditingStock(null);
       setStockValue("");
-      toaster.create({ title: "Stock updated", description: `Quantity set to ${qty}`, type: "success", duration: 2500 });
+      toaster.create({
+        title: "Stock updated",
+        description: `Quantity set to ${qty}`,
+        type: "success",
+        duration: 2500,
+      });
     } catch (e) {
-      toaster.create({ title: "Failed to update stock", description: (e as Error).message, type: "error", duration: 4000 });
+      toaster.create({
+        title: "Failed to update stock",
+        description: (e as Error).message,
+        type: "error",
+        duration: 4000,
+      });
     }
   };
 
   const inventorySummary = {
     total: products.length,
     active: products.filter((p) => p.is_active).length,
-    low: products.filter((p) => p.is_active && p.stock_status === "LOW_STOCK").length,
-    out: products.filter((p) => p.is_active && p.quantity_in_stock === 0).length,
+    low: products.filter((p) => p.is_active && p.stock_status === "LOW_STOCK")
+      .length,
+    out: products.filter((p) => p.is_active && p.quantity_in_stock === 0)
+      .length,
     units: products.reduce((sum, p) => sum + p.quantity_in_stock, 0),
     value: products.reduce((sum, p) => sum + p.price * p.quantity_in_stock, 0),
   };
@@ -104,9 +141,18 @@ const AdminProductsPage: React.FC = () => {
     try {
       await deleteProduct(token, productId);
       setDeleteConfirm(null);
-      toaster.create({ title: "Product deactivated", type: "success", duration: 2500 });
+      toaster.create({
+        title: "Product deactivated",
+        type: "success",
+        duration: 2500,
+      });
     } catch (e) {
-      toaster.create({ title: "Failed to delete", description: (e as Error).message, type: "error", duration: 4000 });
+      toaster.create({
+        title: "Failed to delete",
+        description: (e as Error).message,
+        type: "error",
+        duration: 4000,
+      });
     }
   };
 
@@ -126,13 +172,18 @@ const AdminProductsPage: React.FC = () => {
     }
     if (sortBy === "price") return (a.price - b.price) * modifier;
     if (sortBy === "cost") return (a.cost_price - b.cost_price) * modifier;
-    if (sortBy === "stock") return (a.quantity_in_stock - b.quantity_in_stock) * modifier;
+    if (sortBy === "stock")
+      return (a.quantity_in_stock - b.quantity_in_stock) * modifier;
     return (a.avg_rating - b.avg_rating) * modifier;
   });
 
   return (
     <Box>
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.42 }}>
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.42 }}
+      >
         <Box
           mb={6}
           bg="linear-gradient(132deg, rgba(249,115,22,0.24), rgba(6,182,212,0.2) 50%, rgba(8,13,27,0.86))"
@@ -153,59 +204,100 @@ const AdminProductsPage: React.FC = () => {
             filter="blur(40px)"
             pointerEvents="none"
           />
-        <Box
-          position="absolute"
-          right="-40px"
-          top="-50px"
-          w="220px"
-          h="220px"
-          borderRadius="full"
-          bg="rgba(255,255,255,0.14)"
-          filter="blur(30px)"
-          pointerEvents="none"
-        />
-        <HStack justify="space-between" mb={5} flexWrap="wrap" gap={3} position="relative">
-          <Box>
-            <Text fontSize={{ base: "2xl", md: "3xl" }} fontWeight="900" color="white" letterSpacing="-0.02em">
-              Product Race Deck
-            </Text>
-            <Text fontSize="sm" color="whiteAlpha.800">
-              Ultra-fast listing operations for catalog pressure, stock, and margin decisions
-            </Text>
-          </Box>
-          <HStack gap={2} flexWrap="wrap">
-            <Link to="/admin/reviews" style={{ textDecoration: "none" }}>
-              <Button
-                size="sm"
-                variant="outline"
-                borderColor="rgba(34,211,238,0.75)"
-                color="#a5f3fc"
-                _hover={{ bg: "rgba(34,211,238,0.12)" }}
+          <Box
+            position="absolute"
+            right="-40px"
+            top="-50px"
+            w="220px"
+            h="220px"
+            borderRadius="full"
+            bg="rgba(255,255,255,0.14)"
+            filter="blur(30px)"
+            pointerEvents="none"
+          />
+          <HStack
+            justify="space-between"
+            mb={5}
+            flexWrap="wrap"
+            gap={3}
+            position="relative"
+          >
+            <Box>
+              <Text
+                fontSize={{ base: "2xl", md: "3xl" }}
+                fontWeight="900"
+                color="white"
+                letterSpacing="-0.02em"
               >
-                Review Queue
-              </Button>
-            </Link>
-            <Link to="/admin/products/new" style={{ textDecoration: "none" }}>
-              <Button size="sm" bg="#f97316" color="white" _hover={{ bg: "#ea580c" }}>
-                + Add Product
-              </Button>
-            </Link>
+                Product Race Deck
+              </Text>
+              <Text fontSize="sm" color="whiteAlpha.800">
+                Ultra-fast listing operations for catalog pressure, stock, and
+                margin decisions
+              </Text>
+            </Box>
+            <HStack gap={2} flexWrap="wrap">
+              <Link to="/admin/reviews" style={{ textDecoration: "none" }}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  borderColor="rgba(34,211,238,0.75)"
+                  color="#a5f3fc"
+                  _hover={{ bg: "rgba(34,211,238,0.12)" }}
+                >
+                  Review Queue
+                </Button>
+              </Link>
+              <Link to="/admin/products/new" style={{ textDecoration: "none" }}>
+                <Button
+                  size="sm"
+                  bg="#f97316"
+                  color="white"
+                  _hover={{ bg: "#ea580c" }}
+                >
+                  + Add Product
+                </Button>
+              </Link>
+            </HStack>
           </HStack>
-        </HStack>
-        <HStack gap={2} flexWrap="wrap" position="relative">
-          <Badge bg="rgba(255,255,255,0.18)" color="white" borderRadius="full" px={3} py={1}>
-            {products.length} listings
-          </Badge>
-          <Badge bg="rgba(16,185,129,0.2)" color="#6ee7b7" borderRadius="full" px={3} py={1}>
-            {inventorySummary.active} active
-          </Badge>
-          <Badge bg="rgba(234,179,8,0.2)" color="#fde68a" borderRadius="full" px={3} py={1}>
-            {inventorySummary.low} low stock alerts
-          </Badge>
-          <Badge bg="rgba(239,68,68,0.2)" color="#fca5a5" borderRadius="full" px={3} py={1}>
-            {inventorySummary.out} out of stock
-          </Badge>
-        </HStack>
+          <HStack gap={2} flexWrap="wrap" position="relative">
+            <Badge
+              bg="rgba(255,255,255,0.18)"
+              color="white"
+              borderRadius="full"
+              px={3}
+              py={1}
+            >
+              {products.length} listings
+            </Badge>
+            <Badge
+              bg="rgba(16,185,129,0.2)"
+              color="#6ee7b7"
+              borderRadius="full"
+              px={3}
+              py={1}
+            >
+              {inventorySummary.active} active
+            </Badge>
+            <Badge
+              bg="rgba(234,179,8,0.2)"
+              color="#fde68a"
+              borderRadius="full"
+              px={3}
+              py={1}
+            >
+              {inventorySummary.low} low stock alerts
+            </Badge>
+            <Badge
+              bg="rgba(239,68,68,0.2)"
+              color="#fca5a5"
+              borderRadius="full"
+              px={3}
+              py={1}
+            >
+              {inventorySummary.out} out of stock
+            </Badge>
+          </HStack>
         </Box>
       </motion.div>
 
@@ -232,7 +324,11 @@ const AdminProductsPage: React.FC = () => {
           { label: "Low Stock", value: inventorySummary.low, color: "#eab308" },
           { label: "Out", value: inventorySummary.out, color: "#ef4444" },
           { label: "Units", value: inventorySummary.units, color: "#a78bfa" },
-          { label: "Stock Value", value: `₹${inventorySummary.value.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`, color: "#60a5fa" },
+          {
+            label: "Stock Value",
+            value: `₹${inventorySummary.value.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`,
+            color: "#60a5fa",
+          },
         ].map((item, idx) => (
           <motion.div
             key={item.label}
@@ -247,8 +343,12 @@ const AdminProductsPage: React.FC = () => {
               borderRadius="xl"
               p={4}
             >
-              <Text fontSize="xs" color="whiteAlpha.400">{item.label}</Text>
-              <Text fontSize="xl" fontWeight="800" color={item.color}>{item.value}</Text>
+              <Text fontSize="xs" color="whiteAlpha.400">
+                {item.label}
+              </Text>
+              <Text fontSize="xl" fontWeight="800" color={item.color}>
+                {item.value}
+              </Text>
             </Box>
           </motion.div>
         ))}
@@ -275,7 +375,11 @@ const AdminProductsPage: React.FC = () => {
             _placeholder={{ color: "whiteAlpha.400" }}
             _focus={{ borderColor: "#f97316", boxShadow: "0 0 0 1px #f97316" }}
           />
-          <HStack gap={2} flexWrap="wrap" overflowX={{ base: "auto", md: "visible" }}>
+          <HStack
+            gap={2}
+            flexWrap="wrap"
+            overflowX={{ base: "auto", md: "visible" }}
+          >
             {STATUS_FILTERS.map((f) => (
               <Box
                 key={f.key}
@@ -283,8 +387,16 @@ const AdminProductsPage: React.FC = () => {
                 py={2}
                 borderRadius="full"
                 cursor="pointer"
-                bg={statusFilter === f.key ? "rgba(249,115,22,0.15)" : "rgba(255,255,255,0.05)"}
-                border={statusFilter === f.key ? "1px solid rgba(249,115,22,0.4)" : "1px solid rgba(255,255,255,0.08)"}
+                bg={
+                  statusFilter === f.key
+                    ? "rgba(249,115,22,0.15)"
+                    : "rgba(255,255,255,0.05)"
+                }
+                border={
+                  statusFilter === f.key
+                    ? "1px solid rgba(249,115,22,0.4)"
+                    : "1px solid rgba(255,255,255,0.08)"
+                }
                 onClick={() => setStatusFilter(f.key)}
                 _hover={{ bg: "rgba(249,115,22,0.1)" }}
                 transition="all 0.2s"
@@ -314,9 +426,15 @@ const AdminProductsPage: React.FC = () => {
               outline: "none",
             }}
           >
-            <option value="" style={{ background: "#1a1a2e", color: "white" }}>All categories</option>
+            <option value="" style={{ background: "#1a1a2e", color: "white" }}>
+              All categories
+            </option>
             {categories.map((cat) => (
-              <option key={cat.name} value={cat.name} style={{ background: "#1a1a2e", color: "white" }}>
+              <option
+                key={cat.name}
+                value={cat.name}
+                style={{ background: "#1a1a2e", color: "white" }}
+              >
                 {cat.name} ({cat.count})
               </option>
             ))}
@@ -336,12 +454,25 @@ const AdminProductsPage: React.FC = () => {
               py={1.5}
               borderRadius="full"
               cursor="pointer"
-              bg={sortBy === item.key ? "rgba(59,130,246,0.15)" : "rgba(255,255,255,0.05)"}
-              border={sortBy === item.key ? "1px solid rgba(59,130,246,0.4)" : "1px solid rgba(255,255,255,0.08)"}
+              bg={
+                sortBy === item.key
+                  ? "rgba(59,130,246,0.15)"
+                  : "rgba(255,255,255,0.05)"
+              }
+              border={
+                sortBy === item.key
+                  ? "1px solid rgba(59,130,246,0.4)"
+                  : "1px solid rgba(255,255,255,0.08)"
+              }
               onClick={() => toggleSort(item.key as SortBy)}
             >
-              <Text fontSize="xs" color={sortBy === item.key ? "#93c5fd" : "whiteAlpha.600"} fontWeight="600">
-                {item.label} {sortBy === item.key ? (sortDir === "asc" ? "↑" : "↓") : ""}
+              <Text
+                fontSize="xs"
+                color={sortBy === item.key ? "#93c5fd" : "whiteAlpha.600"}
+                fontWeight="600"
+              >
+                {item.label}{" "}
+                {sortBy === item.key ? (sortDir === "asc" ? "↑" : "↓") : ""}
               </Text>
             </Box>
           ))}
@@ -367,14 +498,86 @@ const AdminProductsPage: React.FC = () => {
             bg="rgba(255,255,255,0.03)"
             border="1px solid rgba(255,255,255,0.04)"
           >
-            <Box flex={3}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">Product</Text></Box>
-            <Box flex={1}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">SKU</Text></Box>
-            <Box flex={1}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">Category</Text></Box>
-            <Box flex={1}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">Price</Text></Box>
-            <Box flex={1}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">Cost</Text></Box>
-            <Box flex={1}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">Stock</Text></Box>
-            <Box flex={1}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">Rating</Text></Box>
-            <Box flex={1.5}><Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" textTransform="uppercase">Actions</Text></Box>
+            <Box flex={3}>
+              <Text
+                fontSize="xs"
+                fontWeight="700"
+                color="whiteAlpha.500"
+                textTransform="uppercase"
+              >
+                Product
+              </Text>
+            </Box>
+            <Box flex={1}>
+              <Text
+                fontSize="xs"
+                fontWeight="700"
+                color="whiteAlpha.500"
+                textTransform="uppercase"
+              >
+                SKU
+              </Text>
+            </Box>
+            <Box flex={1}>
+              <Text
+                fontSize="xs"
+                fontWeight="700"
+                color="whiteAlpha.500"
+                textTransform="uppercase"
+              >
+                Category
+              </Text>
+            </Box>
+            <Box flex={1}>
+              <Text
+                fontSize="xs"
+                fontWeight="700"
+                color="whiteAlpha.500"
+                textTransform="uppercase"
+              >
+                Price
+              </Text>
+            </Box>
+            <Box flex={1}>
+              <Text
+                fontSize="xs"
+                fontWeight="700"
+                color="whiteAlpha.500"
+                textTransform="uppercase"
+              >
+                Cost
+              </Text>
+            </Box>
+            <Box flex={1}>
+              <Text
+                fontSize="xs"
+                fontWeight="700"
+                color="whiteAlpha.500"
+                textTransform="uppercase"
+              >
+                Stock
+              </Text>
+            </Box>
+            <Box flex={1}>
+              <Text
+                fontSize="xs"
+                fontWeight="700"
+                color="whiteAlpha.500"
+                textTransform="uppercase"
+              >
+                Rating
+              </Text>
+            </Box>
+            <Box flex={1.5}>
+              <Text
+                fontSize="xs"
+                fontWeight="700"
+                color="whiteAlpha.500"
+                textTransform="uppercase"
+              >
+                Actions
+              </Text>
+            </Box>
           </Flex>
 
           {/* Product Rows */}
@@ -386,11 +589,22 @@ const AdminProductsPage: React.FC = () => {
               p={12}
               textAlign="center"
             >
-              <Text fontSize="3xl" mb={3}>📦</Text>
-              <Text fontWeight="600" color="whiteAlpha.600">No products found</Text>
-              <Text fontSize="sm" color="whiteAlpha.400">Try adjusting your search or filters</Text>
+              <Text fontSize="3xl" mb={3}>
+                📦
+              </Text>
+              <Text fontWeight="600" color="whiteAlpha.600">
+                No products found
+              </Text>
+              <Text fontSize="sm" color="whiteAlpha.400">
+                Try adjusting your search or filters
+              </Text>
               <Link to="/admin/products/new" style={{ textDecoration: "none" }}>
-                <Button mt={5} bg="#f97316" color="white" _hover={{ bg: "#ea580c" }}>
+                <Button
+                  mt={5}
+                  bg="#f97316"
+                  color="white"
+                  _hover={{ bg: "#ea580c" }}
+                >
                   Create First Product
                 </Button>
               </Link>
@@ -409,7 +623,10 @@ const AdminProductsPage: React.FC = () => {
                 }}
                 onStockChange={setStockValue}
                 onStockSave={handleStockSave}
-                onStockCancel={() => { setEditingStock(null); setStockValue(""); }}
+                onStockCancel={() => {
+                  setEditingStock(null);
+                  setStockValue("");
+                }}
                 onDeleteClick={(id) => setDeleteConfirm(id)}
                 onDeleteConfirm={handleDelete}
                 onDeleteCancel={() => setDeleteConfirm(null)}
@@ -438,11 +655,23 @@ interface ProductRowProps {
 }
 
 const ProductRow: React.FC<ProductRowProps> = ({
-  product, editingStock, stockValue, deleteConfirm,
-  onEditStock, onStockChange, onStockSave, onStockCancel,
-  onDeleteClick, onDeleteConfirm, onDeleteCancel,
+  product,
+  editingStock,
+  stockValue,
+  deleteConfirm,
+  onEditStock,
+  onStockChange,
+  onStockSave,
+  onStockCancel,
+  onDeleteClick,
+  onDeleteConfirm,
+  onDeleteCancel,
 }) => {
-  const badge = getStockBadge(product.quantity_in_stock, product.is_active, product.stock_status);
+  const badge = getStockBadge(
+    product.quantity_in_stock,
+    product.is_active,
+    product.stock_status,
+  );
   const isDeleting = deleteConfirm === product.id;
 
   return (
@@ -451,16 +680,14 @@ const ProductRow: React.FC<ProductRowProps> = ({
       border="1px solid rgba(255,255,255,0.06)"
       borderRadius="xl"
       overflow="hidden"
-      _hover={{ bg: "rgba(255,255,255,0.05)", borderColor: "rgba(255,255,255,0.1)" }}
+      _hover={{
+        bg: "rgba(255,255,255,0.05)",
+        borderColor: "rgba(255,255,255,0.1)",
+      }}
       transition="all 0.2s"
     >
       {/* Desktop layout */}
-      <Flex
-        display={{ base: "none", lg: "flex" }}
-        px={5}
-        py={4}
-        align="center"
-      >
+      <Flex display={{ base: "none", lg: "flex" }} px={5} py={4} align="center">
         {/* Product Name + Image */}
         <HStack flex={3} gap={3} overflow="hidden">
           <Box
@@ -590,18 +817,29 @@ const ProductRow: React.FC<ProductRowProps> = ({
         <Box flex={1}>
           {product.review_count > 0 ? (
             <HStack gap={1}>
-              <Text fontSize="xs" color="#f59e0b">★</Text>
-              <Text fontSize="xs" fontWeight="700" color="white">{product.avg_rating.toFixed(1)}</Text>
-              <Text fontSize="2xs" color="whiteAlpha.400">({product.review_count})</Text>
+              <Text fontSize="xs" color="#f59e0b">
+                ★
+              </Text>
+              <Text fontSize="xs" fontWeight="700" color="white">
+                {product.avg_rating.toFixed(1)}
+              </Text>
+              <Text fontSize="2xs" color="whiteAlpha.400">
+                ({product.review_count})
+              </Text>
             </HStack>
           ) : (
-            <Text fontSize="xs" color="whiteAlpha.300">No reviews</Text>
+            <Text fontSize="xs" color="whiteAlpha.300">
+              No reviews
+            </Text>
           )}
         </Box>
 
         {/* Actions */}
         <HStack flex={1.5} gap={2}>
-          <Link to={`/admin/products/${product.id}/edit`} style={{ textDecoration: "none" }}>
+          <Link
+            to={`/admin/products/${product.id}/edit`}
+            style={{ textDecoration: "none" }}
+          >
             <Box
               px={3}
               py={1.5}
@@ -612,7 +850,9 @@ const ProductRow: React.FC<ProductRowProps> = ({
               _hover={{ bg: "rgba(59,130,246,0.2)" }}
               transition="all 0.2s"
             >
-              <Text fontSize="xs" fontWeight="600" color="#60a5fa">Edit</Text>
+              <Text fontSize="xs" fontWeight="600" color="#60a5fa">
+                Edit
+              </Text>
             </Box>
           </Link>
           <Box
@@ -626,7 +866,9 @@ const ProductRow: React.FC<ProductRowProps> = ({
             transition="all 0.2s"
             onClick={() => onEditStock(product.id)}
           >
-            <Text fontSize="xs" fontWeight="600" color="#fb923c">Stock</Text>
+            <Text fontSize="xs" fontWeight="600" color="#fb923c">
+              Stock
+            </Text>
           </Box>
           {isDeleting ? (
             <HStack gap={1}>
@@ -640,7 +882,9 @@ const ProductRow: React.FC<ProductRowProps> = ({
                 onClick={() => onDeleteConfirm(product.id)}
                 _hover={{ bg: "rgba(239,68,68,0.3)" }}
               >
-                <Text fontSize="xs" fontWeight="700" color="#ef4444">Yes</Text>
+                <Text fontSize="xs" fontWeight="700" color="#ef4444">
+                  Yes
+                </Text>
               </Box>
               <Box
                 as="button"
@@ -651,7 +895,9 @@ const ProductRow: React.FC<ProductRowProps> = ({
                 cursor="pointer"
                 onClick={onDeleteCancel}
               >
-                <Text fontSize="xs" fontWeight="600" color="whiteAlpha.500">No</Text>
+                <Text fontSize="xs" fontWeight="600" color="whiteAlpha.500">
+                  No
+                </Text>
               </Box>
             </HStack>
           ) : (
@@ -666,7 +912,9 @@ const ProductRow: React.FC<ProductRowProps> = ({
               transition="all 0.2s"
               onClick={() => onDeleteClick(product.id)}
             >
-              <Text fontSize="xs" fontWeight="600" color="#f87171">Delete</Text>
+              <Text fontSize="xs" fontWeight="600" color="#f87171">
+                Delete
+              </Text>
             </Box>
           )}
         </HStack>
@@ -700,11 +948,19 @@ const ProductRow: React.FC<ProductRowProps> = ({
                 {product.sku} · {product.category}
               </Text>
               <Text fontSize="2xs" color="whiteAlpha.400">
-                {product.review_count > 0 ? `★ ${product.avg_rating.toFixed(1)} (${product.review_count})` : "No reviews"}
+                {product.review_count > 0
+                  ? `★ ${product.avg_rating.toFixed(1)} (${product.review_count})`
+                  : "No reviews"}
               </Text>
             </VStack>
           </HStack>
-          <Badge bg={badge.bg} color={badge.color} borderRadius="full" px={2} fontSize="2xs">
+          <Badge
+            bg={badge.bg}
+            color={badge.color}
+            borderRadius="full"
+            px={2}
+            fontSize="2xs"
+          >
             {badge.label}
           </Badge>
         </HStack>
@@ -713,8 +969,13 @@ const ProductRow: React.FC<ProductRowProps> = ({
             ₹{product.price.toLocaleString("en-IN")}
           </Text>
           <HStack gap={2}>
-            <Link to={`/admin/products/${product.id}/edit`} style={{ textDecoration: "none" }}>
-              <Text fontSize="xs" color="#60a5fa" fontWeight="600">Edit</Text>
+            <Link
+              to={`/admin/products/${product.id}/edit`}
+              style={{ textDecoration: "none" }}
+            >
+              <Text fontSize="xs" color="#60a5fa" fontWeight="600">
+                Edit
+              </Text>
             </Link>
             {isDeleting ? (
               <HStack gap={1}>

@@ -16,16 +16,30 @@ import {
   Button,
 } from "@chakra-ui/react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useAdminStore, AdminProduct, VehicleModelOption } from "../../store/adminStore";
+import {
+  useAdminStore,
+  AdminProduct,
+  VehicleModelOption,
+} from "../../store/adminStore";
 import { useUserStore } from "../../store/userStore";
 import { toaster } from "../../components/ui/toaster";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:8000/api";
 
 const CATEGORY_OPTIONS = [
-  "Crash Guard", "Fog Lights", "Top Box", "Frame Slider", "Handlebar",
-  "Radiator Guard", "Mounts", "Engine Guard", "Tail Tidy", "Visor",
-  "Pannier Box", "Saddle Stay",
+  "Crash Guard",
+  "Fog Lights",
+  "Top Box",
+  "Frame Slider",
+  "Handlebar",
+  "Radiator Guard",
+  "Mounts",
+  "Engine Guard",
+  "Tail Tidy",
+  "Visor",
+  "Pannier Box",
+  "Saddle Stay",
 ];
 
 interface FormData {
@@ -80,16 +94,22 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
   const isEditing = Boolean(id);
   const { token } = useUserStore();
   const {
-    products, vehicleModels, loading,
-    fetchProducts, fetchVehicleModels,
-    createProduct, updateProduct,
+    products,
+    vehicleModels,
+    loading,
+    fetchProducts,
+    fetchVehicleModels,
+    createProduct,
+    updateProduct,
   } = useAdminStore();
 
   const [form, setForm] = useState<FormData>(INITIAL_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadingEdit, setLoadingEdit] = useState(isEditing);
-  const [uploading, setUploading] = useState<"image_url" | "thumbnail_url" | "gallery" | null>(null);
+  const [uploading, setUploading] = useState<
+    "image_url" | "thumbnail_url" | "gallery" | null
+  >(null);
 
   // Load vehicle models
   useEffect(() => {
@@ -140,7 +160,9 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
       image_url: product.image_url || "",
       thumbnail_url: product.thumbnail_url || "",
       image_urls: (product.image_urls || []).join(", "),
-      bike_model_compatibility: (product.bike_model_compatibility || []).join(", "),
+      bike_model_compatibility: (product.bike_model_compatibility || []).join(
+        ", ",
+      ),
       colors: product.available_colors.join(", "),
       sizes: product.available_sizes.join(", "),
       vehicle_model_ids: product.vehicle_model_ids || [],
@@ -148,7 +170,10 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
     });
   };
 
-  const uploadImage = async (field: "image_url" | "thumbnail_url" | "gallery", file: File) => {
+  const uploadImage = async (
+    field: "image_url" | "thumbnail_url" | "gallery",
+    file: File,
+  ) => {
     if (!token) return;
     setUploading(field);
     try {
@@ -178,9 +203,18 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
           return { ...prev, image_urls: [...existing, url].join(", ") };
         });
       }
-      toaster.create({ title: "Image uploaded", type: "success", duration: 2200 });
+      toaster.create({
+        title: "Image uploaded",
+        type: "success",
+        duration: 2200,
+      });
     } catch (e) {
-      toaster.create({ title: "Upload failed", description: (e as Error).message, type: "error", duration: 3200 });
+      toaster.create({
+        title: "Upload failed",
+        description: (e as Error).message,
+        type: "error",
+        duration: 3200,
+      });
     } finally {
       setUploading(null);
     }
@@ -205,13 +239,33 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
     setSaving(true);
 
     // Validate
-    if (!form.name.trim()) { setError("Name is required"); setSaving(false); return; }
-    if (!form.title.trim()) { setError("Title is required"); setSaving(false); return; }
-    if (!form.sku.trim()) { setError("SKU is required"); setSaving(false); return; }
+    if (!form.name.trim()) {
+      setError("Name is required");
+      setSaving(false);
+      return;
+    }
+    if (!form.title.trim()) {
+      setError("Title is required");
+      setSaving(false);
+      return;
+    }
+    if (!form.sku.trim()) {
+      setError("SKU is required");
+      setSaving(false);
+      return;
+    }
     const price = parseFloat(form.price);
-    if (isNaN(price) || price <= 0) { setError("Price must be a positive number"); setSaving(false); return; }
+    if (isNaN(price) || price <= 0) {
+      setError("Price must be a positive number");
+      setSaving(false);
+      return;
+    }
     const costPrice = parseFloat(form.cost_price || "0");
-    if (isNaN(costPrice) || costPrice < 0) { setError("Cost must be zero or greater"); setSaving(false); return; }
+    if (isNaN(costPrice) || costPrice < 0) {
+      setError("Cost must be zero or greater");
+      setSaving(false);
+      return;
+    }
 
     const payload: Record<string, unknown> = {
       title: form.title.trim(),
@@ -226,18 +280,31 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
       image_url: form.image_url.trim() || null,
       thumbnail_url: form.thumbnail_url.trim() || null,
       image_urls: form.image_urls
-        ? form.image_urls.split(",").map((url) => url.trim()).filter(Boolean)
+        ? form.image_urls
+            .split(",")
+            .map((url) => url.trim())
+            .filter(Boolean)
         : null,
       bike_model_compatibility: form.bike_model_compatibility
-        ? form.bike_model_compatibility.split(",").map((m) => m.trim()).filter(Boolean)
+        ? form.bike_model_compatibility
+            .split(",")
+            .map((m) => m.trim())
+            .filter(Boolean)
         : null,
       available_colors: form.colors
-        ? form.colors.split(",").map((c) => c.trim()).filter(Boolean)
+        ? form.colors
+            .split(",")
+            .map((c) => c.trim())
+            .filter(Boolean)
         : null,
       available_sizes: form.sizes
-        ? form.sizes.split(",").map((s) => s.trim()).filter(Boolean)
+        ? form.sizes
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
         : null,
-      color_images: Object.keys(form.color_images).length > 0 ? form.color_images : null,
+      color_images:
+        Object.keys(form.color_images).length > 0 ? form.color_images : null,
     };
 
     if (form.vehicle_model_ids.length > 0) {
@@ -247,15 +314,29 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
     try {
       if (isEditing) {
         await updateProduct(token, parseInt(id!, 10), payload);
-        toaster.create({ title: "Product updated", type: "success", duration: 2500 });
+        toaster.create({
+          title: "Product updated",
+          type: "success",
+          duration: 2500,
+        });
       } else {
         await createProduct(token, payload);
-        toaster.create({ title: "Product created", description: payload.name as string, type: "success", duration: 2500 });
+        toaster.create({
+          title: "Product created",
+          description: payload.name as string,
+          type: "success",
+          duration: 2500,
+        });
       }
       navigate(returnPath);
     } catch (e) {
       setError((e as Error).message);
-      toaster.create({ title: "Error", description: (e as Error).message, type: "error", duration: 4000 });
+      toaster.create({
+        title: "Error",
+        description: (e as Error).message,
+        type: "error",
+        duration: 4000,
+      });
     } finally {
       setSaving(false);
     }
@@ -265,7 +346,9 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
     return (
       <VStack py={20}>
         <Spinner size="xl" color="#f97316" />
-        <Text color="whiteAlpha.500" fontSize="sm">Loading product...</Text>
+        <Text color="whiteAlpha.500" fontSize="sm">
+          Loading product...
+        </Text>
       </VStack>
     );
   }
@@ -310,16 +393,31 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
           filter="blur(28px)"
           pointerEvents="none"
         />
-        <HStack justify="space-between" gap={3} flexWrap="wrap" position="relative">
+        <HStack
+          justify="space-between"
+          gap={3}
+          flexWrap="wrap"
+          position="relative"
+        >
           <Box>
-            <Text fontSize={{ base: "2xl", md: "3xl" }} fontWeight="900" color="white" letterSpacing="-0.02em">
+            <Text
+              fontSize={{ base: "2xl", md: "3xl" }}
+              fontWeight="900"
+              color="white"
+              letterSpacing="-0.02em"
+            >
               {isEditing ? "Edit Product" : "Add New Product"}
             </Text>
             <Text fontSize="sm" color="whiteAlpha.800">
-              {isEditing ? "Tune listing details, stock pressure and compatibility in one place." : "Launch a new listing with race-ready pricing, stock and fitment mapping."}
+              {isEditing
+                ? "Tune listing details, stock pressure and compatibility in one place."
+                : "Launch a new listing with race-ready pricing, stock and fitment mapping."}
             </Text>
           </Box>
-          <LinkButton onClick={() => navigate(returnPath)} label="Back to Products" />
+          <LinkButton
+            onClick={() => navigate(returnPath)}
+            label="Back to Products"
+          />
         </HStack>
       </Box>
 
@@ -329,7 +427,9 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
             {isEditing ? "Edit Product" : "Add New Product"}
           </Text>
           <Text fontSize="sm" color="whiteAlpha.500">
-            {isEditing ? "Update product details and inventory" : "Create a new product listing"}
+            {isEditing
+              ? "Update product details and inventory"
+              : "Create a new product listing"}
           </Text>
         </Box>
         <LinkButton onClick={() => navigate(returnPath)} label="Cancel" />
@@ -345,7 +445,9 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
           py={3}
           mb={6}
         >
-          <Text fontSize="sm" color="#ef4444" fontWeight="600">{error}</Text>
+          <Text fontSize="sm" color="#ef4444" fontWeight="600">
+            {error}
+          </Text>
         </Box>
       )}
 
@@ -354,23 +456,80 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
         {/* Basic Info */}
         <FormSection title="📋 Basic Information">
           <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
-            <FormField label="Title *" value={form.title} onChange={(v) => handleChange("title", v)} placeholder="e.g. Crash Guard for Royal Enfield Classic" />
-            <FormField label="Product Name *" value={form.name} onChange={(v) => handleChange("name", v)} placeholder="e.g. Premium Crash Guard" />
-            <FormField label="SKU *" value={form.sku} onChange={(v) => handleChange("sku", v)} placeholder="e.g. CG-SS-001" />
-            <FormField label="Compatible Bike Models" value={form.bike_model_compatibility} onChange={(v) => handleChange("bike_model_compatibility", v)} placeholder="e.g. RE Classic 350, Hunter 350" />
+            <FormField
+              label="Title *"
+              value={form.title}
+              onChange={(v) => handleChange("title", v)}
+              placeholder="e.g. Crash Guard for Royal Enfield Classic"
+            />
+            <FormField
+              label="Product Name *"
+              value={form.name}
+              onChange={(v) => handleChange("name", v)}
+              placeholder="e.g. Premium Crash Guard"
+            />
+            <FormField
+              label="SKU *"
+              value={form.sku}
+              onChange={(v) => handleChange("sku", v)}
+              placeholder="e.g. CG-SS-001"
+            />
+            <FormField
+              label="Compatible Bike Models"
+              value={form.bike_model_compatibility}
+              onChange={(v) => handleChange("bike_model_compatibility", v)}
+              placeholder="e.g. RE Classic 350, Hunter 350"
+            />
           </SimpleGrid>
-          <FormField label="Description" value={form.description} onChange={(v) => handleChange("description", v)} placeholder="Product description..." isTextarea />
+          <FormField
+            label="Description"
+            value={form.description}
+            onChange={(v) => handleChange("description", v)}
+            placeholder="Product description..."
+            isTextarea
+          />
         </FormSection>
 
         {/* Pricing & Stock */}
         <FormSection title="💰 Pricing & Inventory">
           <SimpleGrid columns={{ base: 1, md: 4 }} gap={4}>
-            <FormField label="Price (₹) *" value={form.price} onChange={(v) => handleChange("price", v)} placeholder="e.g. 3499" type="number" />
-            <FormField label="Cost (₹)" value={form.cost_price} onChange={(v) => handleChange("cost_price", v)} placeholder="e.g. 2200" type="number" />
-            <FormField label="Stock Quantity" value={form.quantity_in_stock} onChange={(v) => handleChange("quantity_in_stock", v)} placeholder="0" type="number" />
-            <FormField label="Low Stock Threshold" value={form.reorder_threshold} onChange={(v) => handleChange("reorder_threshold", v)} placeholder="5" type="number" />
+            <FormField
+              label="Price (₹) *"
+              value={form.price}
+              onChange={(v) => handleChange("price", v)}
+              placeholder="e.g. 3499"
+              type="number"
+            />
+            <FormField
+              label="Cost (₹)"
+              value={form.cost_price}
+              onChange={(v) => handleChange("cost_price", v)}
+              placeholder="e.g. 2200"
+              type="number"
+            />
+            <FormField
+              label="Stock Quantity"
+              value={form.quantity_in_stock}
+              onChange={(v) => handleChange("quantity_in_stock", v)}
+              placeholder="0"
+              type="number"
+            />
+            <FormField
+              label="Low Stock Threshold"
+              value={form.reorder_threshold}
+              onChange={(v) => handleChange("reorder_threshold", v)}
+              placeholder="5"
+              type="number"
+            />
             <Box>
-              <Text fontSize="xs" fontWeight="600" color="whiteAlpha.600" mb={1.5}>Category *</Text>
+              <Text
+                fontSize="xs"
+                fontWeight="600"
+                color="whiteAlpha.600"
+                mb={1.5}
+              >
+                Category *
+              </Text>
               <select
                 style={{
                   width: "100%",
@@ -386,7 +545,13 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
                 onChange={(e) => handleChange("category", e.target.value)}
               >
                 {CATEGORY_OPTIONS.map((cat) => (
-                  <option key={cat} value={cat} style={{ background: "#1a1a2e", color: "white" }}>{cat}</option>
+                  <option
+                    key={cat}
+                    value={cat}
+                    style={{ background: "#1a1a2e", color: "white" }}
+                  >
+                    {cat}
+                  </option>
                 ))}
               </select>
             </Box>
@@ -396,13 +561,30 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
         {/* Images */}
         <FormSection title="🖼️ Images">
           <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
-            <FormField label="Image URL" value={form.image_url} onChange={(v) => handleChange("image_url", v)} placeholder="/static/products/image.png" />
-            <FormField label="Thumbnail URL" value={form.thumbnail_url} onChange={(v) => handleChange("thumbnail_url", v)} placeholder="/static/products/thumb.png" />
+            <FormField
+              label="Image URL"
+              value={form.image_url}
+              onChange={(v) => handleChange("image_url", v)}
+              placeholder="/static/products/image.png"
+            />
+            <FormField
+              label="Thumbnail URL"
+              value={form.thumbnail_url}
+              onChange={(v) => handleChange("thumbnail_url", v)}
+              placeholder="/static/products/thumb.png"
+            />
           </SimpleGrid>
-          <FormField label="Gallery Image URLs" value={form.image_urls} onChange={(v) => handleChange("image_urls", v)} placeholder="comma-separated urls" />
+          <FormField
+            label="Gallery Image URLs"
+            value={form.image_urls}
+            onChange={(v) => handleChange("image_urls", v)}
+            placeholder="comma-separated urls"
+          />
           <SimpleGrid columns={{ base: 1, md: 3 }} gap={3}>
             <Box>
-              <Text fontSize="xs" color="whiteAlpha.500" mb={1}>Upload Main Image</Text>
+              <Text fontSize="xs" color="whiteAlpha.500" mb={1}>
+                Upload Main Image
+              </Text>
               <Input
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -417,7 +599,9 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
               />
             </Box>
             <Box>
-              <Text fontSize="xs" color="whiteAlpha.500" mb={1}>Upload Thumbnail</Text>
+              <Text fontSize="xs" color="whiteAlpha.500" mb={1}>
+                Upload Thumbnail
+              </Text>
               <Input
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -432,7 +616,9 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
               />
             </Box>
             <Box>
-              <Text fontSize="xs" color="whiteAlpha.500" mb={1}>Upload Gallery Image</Text>
+              <Text fontSize="xs" color="whiteAlpha.500" mb={1}>
+                Upload Gallery Image
+              </Text>
               <Input
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -450,14 +636,31 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
           {uploading && (
             <HStack>
               <Spinner size="sm" color="#f97316" />
-              <Text fontSize="xs" color="whiteAlpha.500">Uploading image...</Text>
+              <Text fontSize="xs" color="whiteAlpha.500">
+                Uploading image...
+              </Text>
             </HStack>
           )}
           {(form.image_url || form.thumbnail_url) && (
             <HStack gap={4} mt={3}>
               {form.image_url && (
-                <Box w="80px" h="80px" borderRadius="xl" overflow="hidden" bg="rgba(255,255,255,0.05)" border="1px solid rgba(255,255,255,0.1)">
-                  <img src={form.image_url} alt="Preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                <Box
+                  w="80px"
+                  h="80px"
+                  borderRadius="xl"
+                  overflow="hidden"
+                  bg="rgba(255,255,255,0.05)"
+                  border="1px solid rgba(255,255,255,0.1)"
+                >
+                  <img
+                    src={form.image_url}
+                    alt="Preview"
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                    }}
+                  />
                 </Box>
               )}
             </HStack>
@@ -467,65 +670,103 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
         {/* Variants */}
         <FormSection title="🎨 Variants">
           <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
-            <FormField label="Colors (comma-separated)" value={form.colors} onChange={(v) => handleChange("colors", v)} placeholder="e.g. Black, Silver, Red" />
-            <FormField label="Sizes (comma-separated)" value={form.sizes} onChange={(v) => handleChange("sizes", v)} placeholder="e.g. S, M, L or Universal" />
+            <FormField
+              label="Colors (comma-separated)"
+              value={form.colors}
+              onChange={(v) => handleChange("colors", v)}
+              placeholder="e.g. Black, Silver, Red"
+            />
+            <FormField
+              label="Sizes (comma-separated)"
+              value={form.sizes}
+              onChange={(v) => handleChange("sizes", v)}
+              placeholder="e.g. S, M, L or Universal"
+            />
           </SimpleGrid>
           {/* Color Tags Preview */}
           {form.colors && (
             <HStack gap={2} mt={2} flexWrap="wrap">
-              {form.colors.split(",").map((c) => c.trim()).filter(Boolean).map((color) => (
-                <Box
-                  key={color}
-                  px={3}
-                  py={1}
-                  borderRadius="full"
-                  bg="rgba(249,115,22,0.1)"
-                  border="1px solid rgba(249,115,22,0.25)"
-                >
-                  <Text fontSize="xs" color="#fb923c" fontWeight="600">{color}</Text>
-                </Box>
-              ))}
+              {form.colors
+                .split(",")
+                .map((c) => c.trim())
+                .filter(Boolean)
+                .map((color) => (
+                  <Box
+                    key={color}
+                    px={3}
+                    py={1}
+                    borderRadius="full"
+                    bg="rgba(249,115,22,0.1)"
+                    border="1px solid rgba(249,115,22,0.25)"
+                  >
+                    <Text fontSize="xs" color="#fb923c" fontWeight="600">
+                      {color}
+                    </Text>
+                  </Box>
+                ))}
             </HStack>
           )}
 
           {/* Color Image Mapping */}
           {form.colors && (
             <Box mt={4} pt={4} borderTop="1px solid rgba(255,255,255,0.06)">
-              <Text fontSize="xs" fontWeight="700" color="whiteAlpha.600" mb={3} textTransform="uppercase">
+              <Text
+                fontSize="xs"
+                fontWeight="700"
+                color="whiteAlpha.600"
+                mb={3}
+                textTransform="uppercase"
+              >
                 Color-Specific Image URLs
               </Text>
               <VStack align="stretch" gap={3}>
-                {form.colors.split(",").map((c) => c.trim()).filter(Boolean).map((color) => (
-                  <HStack key={color} gap={3}>
-                    <Box
-                      w="100px"
-                      px={2}
-                      py={1.5}
-                      bg="rgba(255,255,255,0.04)"
-                      border="1px solid rgba(255,255,255,0.08)"
-                      borderRadius="md"
-                    >
-                      <Text fontSize="xs" color="whiteAlpha.700" fontWeight="600" textAlign="center" truncate>
-                        {color}
-                      </Text>
-                    </Box>
-                    <Input
-                      flex={1}
-                      size="sm"
-                      placeholder={`URL for ${color} version...`}
-                      value={form.color_images[color] || ""}
-                      onChange={(e) => {
-                        const newMapping = { ...form.color_images, [color]: e.target.value };
-                        setForm(prev => ({ ...prev, color_images: newMapping }));
-                      }}
-                      bg="rgba(255,255,255,0.05)"
-                      border="1px solid rgba(255,255,255,0.1)"
-                      borderRadius="lg"
-                      color="white"
-                      fontSize="xs"
-                    />
-                  </HStack>
-                ))}
+                {form.colors
+                  .split(",")
+                  .map((c) => c.trim())
+                  .filter(Boolean)
+                  .map((color) => (
+                    <HStack key={color} gap={3}>
+                      <Box
+                        w="100px"
+                        px={2}
+                        py={1.5}
+                        bg="rgba(255,255,255,0.04)"
+                        border="1px solid rgba(255,255,255,0.08)"
+                        borderRadius="md"
+                      >
+                        <Text
+                          fontSize="xs"
+                          color="whiteAlpha.700"
+                          fontWeight="600"
+                          textAlign="center"
+                          truncate
+                        >
+                          {color}
+                        </Text>
+                      </Box>
+                      <Input
+                        flex={1}
+                        size="sm"
+                        placeholder={`URL for ${color} version...`}
+                        value={form.color_images[color] || ""}
+                        onChange={(e) => {
+                          const newMapping = {
+                            ...form.color_images,
+                            [color]: e.target.value,
+                          };
+                          setForm((prev) => ({
+                            ...prev,
+                            color_images: newMapping,
+                          }));
+                        }}
+                        bg="rgba(255,255,255,0.05)"
+                        border="1px solid rgba(255,255,255,0.1)"
+                        borderRadius="lg"
+                        color="white"
+                        fontSize="xs"
+                      />
+                    </HStack>
+                  ))}
               </VStack>
             </Box>
           )}
@@ -542,7 +783,13 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
             <VStack align="stretch" gap={4}>
               {Object.entries(vmByBrand).map(([brand, models]) => (
                 <Box key={brand}>
-                  <Text fontSize="xs" fontWeight="700" color="whiteAlpha.500" mb={2} textTransform="uppercase">
+                  <Text
+                    fontSize="xs"
+                    fontWeight="700"
+                    color="whiteAlpha.500"
+                    mb={2}
+                    textTransform="uppercase"
+                  >
                     {brand}
                   </Text>
                   <Flex gap={2} flexWrap="wrap">
@@ -554,11 +801,23 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
                           px={3}
                           py={1.5}
                           borderRadius="full"
-                          bg={selected ? "rgba(249,115,22,0.15)" : "rgba(255,255,255,0.04)"}
-                          border={selected ? "1px solid rgba(249,115,22,0.4)" : "1px solid rgba(255,255,255,0.08)"}
+                          bg={
+                            selected
+                              ? "rgba(249,115,22,0.15)"
+                              : "rgba(255,255,255,0.04)"
+                          }
+                          border={
+                            selected
+                              ? "1px solid rgba(249,115,22,0.4)"
+                              : "1px solid rgba(255,255,255,0.08)"
+                          }
                           cursor="pointer"
                           onClick={() => toggleVehicleModel(vm.id)}
-                          _hover={{ bg: selected ? "rgba(249,115,22,0.2)" : "rgba(255,255,255,0.08)" }}
+                          _hover={{
+                            bg: selected
+                              ? "rgba(249,115,22,0.2)"
+                              : "rgba(255,255,255,0.08)",
+                          }}
                           transition="all 0.2s"
                         >
                           <Text
@@ -602,7 +861,11 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
             minW={{ base: "58%", md: "220px" }}
           >
             {saving && <Spinner size="sm" color="white" mr={2} />}
-            {saving ? "Saving..." : isEditing ? "Update Product" : "Create Product"}
+            {saving
+              ? "Saving..."
+              : isEditing
+                ? "Update Product"
+                : "Create Product"}
           </Button>
           <Button
             onClick={() => navigate(returnPath)}
@@ -621,7 +884,10 @@ const AdminProductFormPage: React.FC<AdminProductFormPageProps> = ({
   );
 };
 
-const LinkButton: React.FC<{ onClick: () => void; label: string }> = ({ onClick, label }) => (
+const LinkButton: React.FC<{ onClick: () => void; label: string }> = ({
+  onClick,
+  label,
+}) => (
   <Button
     onClick={onClick}
     variant="outline"
@@ -635,7 +901,10 @@ const LinkButton: React.FC<{ onClick: () => void; label: string }> = ({ onClick,
 );
 
 /** Form Section Wrapper */
-const FormSection: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+const FormSection: React.FC<{ title: string; children: React.ReactNode }> = ({
+  title,
+  children,
+}) => (
   <Box
     bg="linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02))"
     border="1px solid rgba(255,255,255,0.08)"
@@ -644,7 +913,9 @@ const FormSection: React.FC<{ title: string; children: React.ReactNode }> = ({ t
     _hover={{ borderColor: "rgba(249,115,22,0.25)" }}
     transition="all 0.25s ease"
   >
-    <Text fontSize="md" fontWeight="700" color="white" mb={4}>{title}</Text>
+    <Text fontSize="md" fontWeight="700" color="white" mb={4}>
+      {title}
+    </Text>
     <VStack align="stretch" gap={4}>
       {children}
     </VStack>
@@ -662,10 +933,17 @@ interface FormFieldProps {
 }
 
 const FormField: React.FC<FormFieldProps> = ({
-  label, value, onChange, placeholder, type = "text", isTextarea,
+  label,
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+  isTextarea,
 }) => (
   <Box>
-    <Text fontSize="xs" fontWeight="600" color="whiteAlpha.600" mb={1.5}>{label}</Text>
+    <Text fontSize="xs" fontWeight="600" color="whiteAlpha.600" mb={1.5}>
+      {label}
+    </Text>
     {isTextarea ? (
       <textarea
         style={{

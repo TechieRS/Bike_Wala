@@ -1,15 +1,17 @@
 /**
  * PaymentResultModal Component
- * Shows payment success or failure with animated overlay
+ * Shows payment success, failure, or session expiry with animated overlay
  */
 
 import React from "react";
 import { Box, Text, VStack, Button } from "@chakra-ui/react";
+import { useNavigate } from "react-router-dom";
+import { useUserStore } from "../store/userStore";
 
 interface PaymentResultModalProps {
   open: boolean;
   onClose: () => void;
-  status: "success" | "failed";
+  status: "success" | "failed" | "session_expired";
   orderId?: string;
   amount?: number;
   errorMessage?: string;
@@ -23,9 +25,50 @@ const PaymentResultModal: React.FC<PaymentResultModalProps> = ({
   amount,
   errorMessage,
 }) => {
+  const navigate = useNavigate();
+  const logout = useUserStore((s) => s.logout);
+
   if (!open) return null;
 
   const isSuccess = status === "success";
+  const isSessionExpired = status === "session_expired";
+
+  // Determine visual config based on status
+  const headerGradient = isSuccess
+    ? "linear-gradient(135deg, #059669 0%, #10b981 100%)"
+    : isSessionExpired
+    ? "linear-gradient(135deg, #d97706 0%, #f59e0b 100%)"
+    : "linear-gradient(135deg, #dc2626 0%, #ef4444 100%)";
+
+  const headerIcon = isSuccess ? "\u2713" : isSessionExpired ? "\uD83D\uDD12" : "\u2717";
+  const headerTitle = isSuccess
+    ? "Payment Successful!"
+    : isSessionExpired
+    ? "Session Expired"
+    : "Payment Failed";
+
+  const defaultMessage = isSuccess
+    ? "Your order has been placed successfully. You\u2019ll receive a confirmation shortly."
+    : isSessionExpired
+    ? "Your login session has expired. Please log in again to continue."
+    : "Something went wrong with your payment. Please try again or contact support.";
+
+  const buttonColor = isSuccess ? "green" : isSessionExpired ? "orange" : "red";
+  const buttonLabel = isSuccess
+    ? "Continue Shopping"
+    : isSessionExpired
+    ? "Log In Again"
+    : "Try Again";
+
+  const handleAction = () => {
+    if (isSessionExpired) {
+      logout();
+      onClose();
+      navigate("/auth");
+    } else {
+      onClose();
+    }
+  };
 
   return (
     <Box
@@ -39,7 +82,7 @@ const PaymentResultModal: React.FC<PaymentResultModalProps> = ({
       display="flex"
       alignItems="center"
       justifyContent="center"
-      onClick={onClose}
+      onClick={handleAction}
     >
       <Box
         bg="white"
@@ -52,11 +95,7 @@ const PaymentResultModal: React.FC<PaymentResultModalProps> = ({
       >
         {/* Status header */}
         <Box
-          bg={
-            isSuccess
-              ? "linear-gradient(135deg, #059669 0%, #10b981 100%)"
-              : "linear-gradient(135deg, #dc2626 0%, #ef4444 100%)"
-          }
+          bg={headerGradient}
           py={10}
           textAlign="center"
         >
@@ -72,11 +111,11 @@ const PaymentResultModal: React.FC<PaymentResultModalProps> = ({
             mb={4}
           >
             <Text fontSize="3xl" color="white">
-              {isSuccess ? "\u2713" : "\u2717"}
+              {headerIcon}
             </Text>
           </Box>
           <Text fontSize="xl" fontWeight="800" color="white">
-            {isSuccess ? "Payment Successful!" : "Payment Failed"}
+            {headerTitle}
           </Text>
         </Box>
 
@@ -124,20 +163,18 @@ const PaymentResultModal: React.FC<PaymentResultModalProps> = ({
             textAlign="center"
             lineHeight="tall"
           >
-            {isSuccess
-              ? "Your order has been placed successfully. You\u2019ll receive a confirmation shortly."
-              : errorMessage || "Something went wrong with your payment. Please try again or contact support."}
+            {errorMessage || defaultMessage}
           </Text>
 
           <Button
-            colorPalette={isSuccess ? "green" : "red"}
+            colorPalette={buttonColor}
             size="lg"
             w="full"
-            onClick={onClose}
+            onClick={handleAction}
             fontWeight="700"
             mt={2}
           >
-            {isSuccess ? "Continue Shopping" : "Try Again"}
+            {buttonLabel}
           </Button>
         </VStack>
       </Box>

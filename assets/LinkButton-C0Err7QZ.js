@@ -1,0 +1,1 @@
+import{j as t,p as r}from"./vendor-chakra-5tFMrrVE.js";import{L as e}from"./vendor-react-F6iHojdp.js";const a=({to:o,children:n,...s})=>t.jsx(e,{to:o,style:{textDecoration:"none"},children:t.jsx(r,{...s,children:n})});export{a as L};
